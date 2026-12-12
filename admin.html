@@ -1664,6 +1664,27 @@ function printPayStub(id) {
     ? '$' + Number(emp.payRate||0).toFixed(2) + ' / hr'
     : '$' + Number(emp.payRate||0).toLocaleString() + ' / yr (salary)';
 
+  // YTD — all records in same calendar year up to and including this payment date
+  const stubYear = new Date(r.paymentDate).getFullYear();
+  const stubDate = new Date(r.paymentDate);
+  const ytdRecords = payrollRecords.filter(x => {
+    const d = new Date(x.paymentDate);
+    return d.getFullYear() === stubYear && d <= stubDate;
+  });
+  const ytdSum = key => ytdRecords.reduce((s, x) => s + Number(x[key]||0), 0);
+  const ytd = {
+    gross:     ytdSum('grossPay'),
+    ss:        ytdSum('deductionSs'),
+    medicare:  ytdSum('deductionMedicare'),
+    federal:   ytdSum('deductionFederal'),
+    state:     ytdSum('deductionState'),
+    other:     ytdSum('deductionOther'),
+    net:       ytdSum('netPay'),
+    hoursReg:  ytdSum('hoursRegular'),
+    hoursOt:   ytdSum('hoursOvertime'),
+  };
+  const ytdDeductions = ytd.ss + ytd.medicare + ytd.federal + ytd.state + ytd.other;
+
   // Build earnings rows (4-col: description, details, current, ytd)
   let earningsRows = '';
   if (!is1099 && emp.payType === 'hourly') {
@@ -1692,27 +1713,6 @@ function printPayStub(id) {
       if (a > 0) { totalDeductions += a; deductionRows += `<tr><td>${label}</td><td>${fmt$(a)}</td></tr>`; }
     });
   }
-
-  // YTD — all records in same calendar year up to and including this payment date
-  const stubYear = new Date(r.paymentDate).getFullYear();
-  const stubDate = new Date(r.paymentDate);
-  const ytdRecords = payrollRecords.filter(x => {
-    const d = new Date(x.paymentDate);
-    return d.getFullYear() === stubYear && d <= stubDate;
-  });
-  const ytdSum = key => ytdRecords.reduce((s, x) => s + Number(x[key]||0), 0);
-  const ytd = {
-    gross:     ytdSum('grossPay'),
-    ss:        ytdSum('deductionSs'),
-    medicare:  ytdSum('deductionMedicare'),
-    federal:   ytdSum('deductionFederal'),
-    state:     ytdSum('deductionState'),
-    other:     ytdSum('deductionOther'),
-    net:       ytdSum('netPay'),
-    hoursReg:  ytdSum('hoursRegular'),
-    hoursOt:   ytdSum('hoursOvertime'),
-  };
-  const ytdDeductions = ytd.ss + ytd.medicare + ytd.federal + ytd.state + ytd.other;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
