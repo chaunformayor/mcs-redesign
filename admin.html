@@ -678,7 +678,7 @@
         </div>
         <div class="form-row">
           <div class="form-group"><label>Federal Withholding</label><input type="number" id="pe-federal" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
-          <div class="form-group"><label>MO State (~4.95%)</label><input type="number" id="pe-state" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+          <div class="form-group"><label>MO State (~4.95%)</label><input type="number" id="pe-state" step="0.01" min="0" placeholder="0.00" oninput="this.dataset.userSet='1';autoCalcNet()" /></div>
         </div>
         <div class="form-row">
           <div class="form-group"><label>Other Deduction Label</label><input type="text" id="pe-other-label" placeholder="e.g. Health Insurance" /></div>
@@ -1570,6 +1570,7 @@ function openPayEntryModal() {
   const empType = $('payroll-emp-type').value;
   const emp     = allEmployees.find(e => e.id===parseInt(empId));
   ['pe-period-start','pe-period-end','pe-gross','pe-ss','pe-medicare','pe-federal','pe-state','pe-other','pe-other-label','pe-net','pe-notes'].forEach(x=>$(x).value='');
+  delete $('pe-state').dataset.userSet;
   $('pe-hrs-reg').value='0'; $('pe-hrs-ot').value='0';
   $('pe-method').value='check';
   $('pe-pay-date').value=new Date().toISOString().split('T')[0];
@@ -1594,7 +1595,7 @@ function autoCalcDeductions() {
   if ($('payroll-emp-type').value!=='w2') { $('pe-net').value=gross.toFixed(2); return; }
   $('pe-ss').value       = (gross*0.062).toFixed(2);
   $('pe-medicare').value = (gross*0.0145).toFixed(2);
-  if (!parseFloat($('pe-state').value)) $('pe-state').value=(gross*0.0495).toFixed(2);
+  if (!$('pe-state').dataset.userSet) $('pe-state').value=(gross*0.0495).toFixed(2);
   autoCalcNet();
 }
 
