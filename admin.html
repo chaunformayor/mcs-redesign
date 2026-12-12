@@ -168,6 +168,13 @@
     .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
     .settings-section{background:#fff;border:1px solid var(--border);border-radius:12px;padding:24px}
     .settings-section h3{font-size:15px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+    /* HR badges */
+    .badge-w2{background:#eff6ff;color:var(--blue)}
+    .badge-1099{background:#fff7ed;color:#c2410c}
+    .badge-inactive{background:#fefce8;color:#854d0e}
+    .badge-terminated{background:#fef2f2;color:var(--red)}
+    /* Payroll table small */
+    #payroll-modal table th,#payroll-modal table td{padding:8px 10px;font-size:12px}
   </style>
 </head>
 <body>
@@ -198,6 +205,10 @@
   <div class="sb-label">Tools</div>
   <ul class="sb-nav">
     <li><a onclick="showView('estimator')" id="nav-estimator"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>Rehab Estimator</a></li>
+  </ul>
+  <div class="sb-label">HR</div>
+  <ul class="sb-nav">
+    <li><a onclick="showView('hr')" id="nav-hr"><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>Employees</a></li>
   </ul>
   <div class="sb-label">System</div>
   <ul class="sb-nav">
@@ -355,6 +366,24 @@
     <!-- REHAB ESTIMATOR -->
     <div id="view-estimator" class="view" style="height:calc(100vh - 106px);">
       <iframe src="/estimator" title="MCS Rehab Estimator" style="width:100%; height:100%; border:1px solid var(--border); border-radius:12px; background:#fff;"></iframe>
+    </div>
+
+    <!-- HR / EMPLOYEES -->
+    <div id="view-hr" class="view">
+      <div class="tab-row">
+        <button class="tab-pill active" onclick="filterHR('active',this)">Active</button>
+        <button class="tab-pill" onclick="filterHR('inactive',this)">Inactive</button>
+        <button class="tab-pill" onclick="filterHR('terminated',this)">Terminated</button>
+        <button class="tab-pill" onclick="filterHR('all',this)">All</button>
+      </div>
+      <div class="card">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Position</th><th>Type</th><th>Pay Rate</th><th>Hire Date</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="hr-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
   </div><!-- /content -->
@@ -534,6 +563,197 @@
   </div>
 </div>
 
+<!-- EMPLOYEE ADD/EDIT MODAL -->
+<div class="modal-overlay" id="emp-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="emp-modal-title">Add Employee</h2>
+      <button class="modal-close" onclick="closeModal('emp-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="emp-id" />
+      <div class="form-row">
+        <div class="form-group"><label>First Name <span class="required">*</span></label><input type="text" id="emp-first" placeholder="John" /></div>
+        <div class="form-group"><label>Last Name <span class="required">*</span></label><input type="text" id="emp-last" placeholder="Smith" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Phone</label><input type="tel" id="emp-phone" placeholder="(314) 555-1234" /></div>
+        <div class="form-group"><label>Email</label><input type="email" id="emp-email" placeholder="john@example.com" /></div>
+      </div>
+      <div class="form-group"><label>Address</label><input type="text" id="emp-address" placeholder="123 Main St, St. Louis, MO" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Position / Role</label><input type="text" id="emp-position" placeholder="Carpenter, Foreman, etc." /></div>
+        <div class="form-group"><label>Department</label><input type="text" id="emp-dept" placeholder="Field, Office, etc." /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Employment Type</label>
+          <select id="emp-type" onchange="toggleW2Fields()">
+            <option value="w2">W-2 Employee</option>
+            <option value="1099">1099 Contractor</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Status</label>
+          <select id="emp-status">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="terminated">Terminated</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row" id="emp-pay-fields">
+        <div class="form-group"><label>Pay Type</label>
+          <select id="emp-pay-type">
+            <option value="hourly">Hourly</option>
+            <option value="salary">Salary (Annual)</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Pay Rate ($)</label><input type="number" id="emp-rate" placeholder="0.00" step="0.01" min="0" /></div>
+      </div>
+      <div class="form-group"><label>Hire Date</label><input type="date" id="emp-hire-date" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Emergency Contact Name</label><input type="text" id="emp-ec-name" placeholder="Jane Smith" /></div>
+        <div class="form-group"><label>Emergency Contact Phone</label><input type="tel" id="emp-ec-phone" placeholder="(314) 555-9999" /></div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="emp-notes" placeholder="Additional notes..." style="min-height:70px"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('emp-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEmployee()">Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAYROLL HISTORY MODAL -->
+<div class="modal-overlay" id="payroll-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="payroll-modal-title">Payroll History</h2>
+      <button class="modal-close" onclick="closeModal('payroll-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="payroll-emp-id" />
+      <input type="hidden" id="payroll-emp-type" />
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <span id="payroll-emp-info" style="font-size:13px;color:var(--slate)"></span>
+        <button class="btn btn-primary btn-sm" onclick="openPayEntryModal()">+ Add Pay Entry</button>
+      </div>
+      <div class="tbl-wrap">
+        <table id="payroll-table">
+          <thead id="payroll-thead"></thead>
+          <tbody id="payroll-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;padding:12px 14px;background:var(--light);border-radius:8px;font-size:12px;color:var(--slate)" id="payroll-summary"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('payroll-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAY ENTRY MODAL -->
+<div class="modal-overlay" id="pay-entry-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Add Pay Entry</h2>
+      <button class="modal-close" onclick="closeModal('pay-entry-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>Period Start</label><input type="date" id="pe-period-start" /></div>
+        <div class="form-group"><label>Period End</label><input type="date" id="pe-period-end" /></div>
+      </div>
+      <div id="pe-hours-section">
+        <div class="form-row">
+          <div class="form-group"><label>Regular Hours</label><input type="number" id="pe-hrs-reg" value="0" step="0.5" min="0" oninput="autoCalcPayroll()" /></div>
+          <div class="form-group"><label>Overtime Hours</label><input type="number" id="pe-hrs-ot" value="0" step="0.5" min="0" oninput="autoCalcPayroll()" /></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Gross Pay ($) <span class="required">*</span></label><input type="number" id="pe-gross" step="0.01" min="0" placeholder="0.00" oninput="autoCalcDeductions()" /></div>
+      <div id="pe-deductions-section">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--slate);margin-bottom:10px">Tax Deductions (Employee Share)</div>
+        <div class="form-row">
+          <div class="form-group"><label>Social Security (6.2%)</label><input type="number" id="pe-ss" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+          <div class="form-group"><label>Medicare (1.45%)</label><input type="number" id="pe-medicare" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Federal Withholding</label><input type="number" id="pe-federal" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+          <div class="form-group"><label>MO State (~4.95%)</label><input type="number" id="pe-state" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Other Deduction Label</label><input type="text" id="pe-other-label" placeholder="e.g. Health Insurance" /></div>
+          <div class="form-group"><label>Other Deduction ($)</label><input type="number" id="pe-other" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Net Pay ($)</label><input type="number" id="pe-net" step="0.01" min="0" placeholder="0.00" readonly style="background:var(--light);font-weight:700" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Payment Date <span class="required">*</span></label><input type="date" id="pe-pay-date" /></div>
+        <div class="form-group"><label>Payment Method</label>
+          <select id="pe-method">
+            <option value="check">Check</option>
+            <option value="direct_deposit">Direct Deposit</option>
+            <option value="cash">Cash</option>
+            <option value="zelle">Zelle</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="pe-notes" style="min-height:60px" placeholder="Any notes..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('pay-entry-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePayEntry()">Save Pay Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- DOCUMENTS MODAL -->
+<div class="modal-overlay" id="docs-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="docs-modal-title">Documents</h2>
+      <button class="modal-close" onclick="closeModal('docs-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="docs-emp-id" />
+      <div class="tbl-wrap" style="margin-bottom:24px">
+        <table>
+          <thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Actions</th></tr></thead>
+          <tbody id="docs-tbody"></tbody>
+        </table>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:20px">
+        <div style="font-size:14px;font-weight:700;margin-bottom:14px">Upload New Document</div>
+        <div class="form-row">
+          <div class="form-group"><label>Document Name <span class="required">*</span></label><input type="text" id="doc-name" placeholder="e.g. W-4 Form 2024" /></div>
+          <div class="form-group"><label>Document Type</label>
+            <select id="doc-type">
+              <option value="w4">W-4</option>
+              <option value="i9">I-9</option>
+              <option value="contract">Contract / Agreement</option>
+              <option value="license">License / Certification</option>
+              <option value="insurance">Insurance</option>
+              <option value="id">Photo ID / Driver's License</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>File (PDF or Image)</label>
+          <div class="img-upload">
+            <input type="file" id="doc-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp" onchange="previewDocFile(this)" />
+            <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
+            <p>Click to select file</p>
+            <span id="doc-file-name">PDF, JPG, PNG — max 20MB</span>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="doc-upload-btn" onclick="uploadEmployeeDoc()">Upload Document</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('docs-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
 <script>
 // ─── State ───────────────────────────────────────────────────
@@ -545,7 +765,14 @@ let confirmCallback = null;
 
 // ─── Utils ───────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
-const fmtDate = d => new Date(d).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'});
+const fmtDate = d => {
+  if (!d) return '—';
+  // For date-only strings (YYYY-MM-DD or ISO with T) parse in local time to avoid UTC midnight → prev-day shift
+  const s = typeof d === 'string' ? d : new Date(d).toISOString();
+  const parts = s.split('T')[0].split('-').map(Number);
+  const dt = parts.length === 3 ? new Date(parts[0], parts[1]-1, parts[2]) : new Date(d);
+  return dt.toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'});
+};
 const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 function toast(msg, type='success') {
@@ -588,9 +815,9 @@ function updateTime() {
 }
 
 // ─── Navigation ───────────────────────────────────────────────
-const viewTitles = { dashboard:'Dashboard', blog:'Blog Posts', projects:'Projects', testimonials:'Testimonials', inquiries:'Inquiries', quotes:'Quote Requests', applications:'Applications', settings:'Settings', estimator:'Rehab Estimator' };
-const viewLoaders = { dashboard:loadDashboard, blog:loadBlog, projects:loadProjects, testimonials:loadTestimonials, inquiries:loadInquiries, quotes:loadQuotes, applications:loadApplications, settings:loadSettings };
-const topbarActions = { blog:['+ New Post', () => openBlogModal()], projects:['+ New Project', () => openProjModal()], testimonials:['+ New Testimonial', () => openTestModal()] };
+const viewTitles = { dashboard:'Dashboard', blog:'Blog Posts', projects:'Projects', testimonials:'Testimonials', inquiries:'Inquiries', quotes:'Quote Requests', applications:'Applications', settings:'Settings', estimator:'Rehab Estimator', hr:'Employees' };
+const viewLoaders = { dashboard:loadDashboard, blog:loadBlog, projects:loadProjects, testimonials:loadTestimonials, inquiries:loadInquiries, quotes:loadQuotes, applications:loadApplications, settings:loadSettings, hr:loadHR };
+const topbarActions = { blog:['+ New Post', () => openBlogModal()], projects:['+ New Project', () => openProjModal()], testimonials:['+ New Testimonial', () => openTestModal()], hr:['+ Add Employee', () => openEmpModal()] };
 
 function showView(v) {
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
@@ -623,11 +850,11 @@ async function loadDashboard() {
     $('ds-test-sub').textContent = `${d.testimonials.active} visible`;
 
     $('dash-inq-list').innerHTML = d.recent_inquiries.length
-      ? d.recent_inquiries.map(r => `<div class="recent-item"><div><div class="recent-name">${esc(r.name)}</div><div class="recent-meta">${esc(r.service||'General')} · ${fmtDate(r.createdAt || r.created_at)}</div></div>${badge(r.status)}</div>`).join('')
+      ? d.recent_inquiries.map(r => `<div class="recent-item"><div><div class="recent-name">${esc(r.name)}</div><div class="recent-meta">${esc(r.service||'General')} · ${fmtDate(r.createdAt)}</div></div>${badge(r.status)}</div>`).join('')
       : '<div style="padding:20px;color:var(--slate);font-size:13px">No inquiries yet.</div>';
 
     $('dash-quote-list').innerHTML = d.recent_quotes.length
-      ? d.recent_quotes.map(r => `<div class="recent-item"><div><div class="recent-name">${esc(r.name)}</div><div class="recent-meta">${esc(r.service)} · ${fmtDate(r.createdAt || r.created_at)}</div></div>${badge(r.status)}</div>`).join('')
+      ? d.recent_quotes.map(r => `<div class="recent-item"><div><div class="recent-name">${esc(r.name)}</div><div class="recent-meta">${esc(r.service)} · ${fmtDate(r.createdAt)}</div></div>${badge(r.status)}</div>`).join('')
       : '<div style="padding:20px;color:var(--slate);font-size:13px">No quote requests yet.</div>';
     updateTime();
   } catch(e) { toast(e.message,'error'); }
@@ -955,7 +1182,7 @@ function renderInquiries() {
       <td><a href="mailto:${esc(r.email)}" style="color:var(--orange)">${esc(r.email)}</a>${r.phone?`<br><span class="td-muted">${esc(r.phone)}</span>`:''}</td>
       <td>${r.service?`<span class="badge badge-orange">${esc(r.service)}</span>`:'—'}</td>
       <td class="td-muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.message)}">${esc(r.message)}</td>
-      <td class="td-muted">${fmtDate(r.createdAt || r.created_at)}</td>
+      <td class="td-muted">${fmtDate(r.createdAt)}</td>
       <td>
         <select class="status-sel" onchange="updateInqStatus(${r.id},this.value)">
           ${['new','contacted','quoted','closed'].map(s=>`<option value="${s}"${r.status===s?' selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}
@@ -981,7 +1208,7 @@ async function loadQuotes() {
         <td><span class="badge badge-orange">${esc(r.service)}</span></td>
         <td class="td-muted">${esc(r.timeline||'—')}</td>
         <td class="td-muted">${esc(r.budget||'—')}</td>
-        <td class="td-muted">${fmtDate(r.createdAt || r.created_at)}</td>
+        <td class="td-muted">${fmtDate(r.createdAt)}</td>
         <td>${badge(r.status)}</td>
       </tr>`).join('')
       : `<tr><td colspan="7" class="empty">No quote requests yet.</td></tr>`;
@@ -1157,6 +1384,534 @@ function viewApp(id) {
       ${resumeHtml}
     </div>`;
   openModal('app-modal');
+}
+
+// ─── HR / Employees ───────────────────────────────────────────
+let allEmployees = [], hrFilter = 'active';
+
+async function loadHR() {
+  try {
+    const d = await api('/api/admin/employees');
+    allEmployees = d.employees || [];
+    renderEmployees();
+    updateTime();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function filterHR(f, btn) {
+  hrFilter = f;
+  document.querySelectorAll('#view-hr .tab-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderEmployees();
+}
+
+function renderEmployees() {
+  const rows = hrFilter === 'all' ? allEmployees : allEmployees.filter(e => e.status === hrFilter);
+  $('hr-tbody').innerHTML = rows.length ? rows.map(e => {
+    const name = esc(e.firstName) + ' ' + esc(e.lastName);
+    const typeBadge = e.employmentType === 'w2' ? '<span class="badge badge-w2">W-2</span>' : '<span class="badge badge-1099">1099</span>';
+    const payInfo = e.employmentType === 'w2'
+      ? '$' + Number(e.payRate).toFixed(2) + (e.payType === 'hourly' ? '/hr' : '/yr')
+      : 'Per Job';
+    const statusBadge = e.status === 'active'
+      ? '<span class="badge badge-active">Active</span>'
+      : e.status === 'inactive'
+      ? '<span class="badge badge-inactive">Inactive</span>'
+      : '<span class="badge badge-terminated">Terminated</span>';
+    return `<tr>
+      <td class="td-bold">${name}${e.phone?`<br><span class="td-muted">${esc(e.phone)}</span>`:''}${e.email?`<br><span class="td-muted">${esc(e.email)}</span>`:''}</td>
+      <td class="td-muted">${esc(e.position||'—')}</td>
+      <td>${typeBadge}</td>
+      <td class="td-muted">${payInfo}</td>
+      <td class="td-muted">${e.hireDate?fmtDate(e.hireDate):'—'}</td>
+      <td>${statusBadge}</td>
+      <td class="td-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openPayrollModal(${e.id})" title="Payroll history">💰 Pay</button>
+        <button class="btn btn-ghost btn-sm" onclick="openDocsModal(${e.id})" title="Documents">📄 Docs</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="openEmpModal(${e.id})" title="Edit">✏️</button>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteEmployee(${e.id})" title="Delete">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" class="empty"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 8 1.34 8 4v2H4v-2c0-2.66 5.3-4 8-4zm0-2a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>No employees found.</td></tr>`;
+}
+
+function openEmpModal(id) {
+  $('emp-id').value = id || '';
+  $('emp-modal-title').textContent = id ? 'Edit Employee' : 'Add Employee';
+  ['emp-first','emp-last','emp-phone','emp-email','emp-address','emp-position','emp-dept','emp-ec-name','emp-ec-phone','emp-notes'].forEach(x => $(x).value = '');
+  $('emp-type').value = 'w2'; $('emp-status').value = 'active';
+  $('emp-pay-type').value = 'hourly'; $('emp-rate').value = ''; $('emp-hire-date').value = '';
+  toggleW2Fields();
+  if (id) {
+    const emp = allEmployees.find(e => e.id === id);
+    if (emp) {
+      $('emp-first').value = emp.firstName||''; $('emp-last').value = emp.lastName||'';
+      $('emp-phone').value = emp.phone||''; $('emp-email').value = emp.email||'';
+      $('emp-address').value = emp.address||''; $('emp-position').value = emp.position||'';
+      $('emp-dept').value = emp.department||''; $('emp-type').value = emp.employmentType||'w2';
+      $('emp-status').value = emp.status||'active'; $('emp-pay-type').value = emp.payType||'hourly';
+      $('emp-rate').value = emp.payRate||'';
+      $('emp-hire-date').value = emp.hireDate ? new Date(emp.hireDate).toISOString().split('T')[0] : '';
+      $('emp-ec-name').value = emp.emergencyContact||''; $('emp-ec-phone').value = emp.emergencyPhone||'';
+      $('emp-notes').value = emp.notes||''; toggleW2Fields();
+    }
+  }
+  openModal('emp-modal');
+}
+
+function toggleW2Fields() {
+  $('emp-pay-fields').style.display = $('emp-type').value === '1099' ? 'none' : '';
+}
+
+async function saveEmployee() {
+  const id = $('emp-id').value;
+  const data = {
+    first_name:$('emp-first').value.trim(), last_name:$('emp-last').value.trim(),
+    email:$('emp-email').value.trim(), phone:$('emp-phone').value.trim(),
+    address:$('emp-address').value.trim(), position:$('emp-position').value.trim(),
+    department:$('emp-dept').value.trim(), employment_type:$('emp-type').value,
+    pay_type:$('emp-pay-type').value, pay_rate:parseFloat($('emp-rate').value)||0,
+    hire_date:$('emp-hire-date').value||null, status:$('emp-status').value,
+    emergency_contact:$('emp-ec-name').value.trim(), emergency_phone:$('emp-ec-phone').value.trim(),
+    notes:$('emp-notes').value.trim(),
+  };
+  if (!data.first_name || !data.last_name) { toast('First and last name are required.','error'); return; }
+  try {
+    if (id) await api('/api/admin/employees?id='+id, {method:'PUT', body:JSON.stringify(data)});
+    else await api('/api/admin/employees', {method:'POST', body:JSON.stringify(data)});
+    toast(id?'Employee updated!':'Employee added!');
+    closeModal('emp-modal'); loadHR();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function deleteEmployee(id) {
+  const emp = allEmployees.find(e => e.id === id);
+  confirmDelete(`Remove ${emp?emp.firstName+' '+emp.lastName:'this employee'}? All payroll and documents will be deleted.`, async () => {
+    try { await api('/api/admin/employees?id='+id, {method:'DELETE'}); toast('Employee removed.'); loadHR(); }
+    catch(e) { toast(e.message,'error'); }
+  });
+}
+
+// ─── Payroll ──────────────────────────────────────────────────
+let payrollRecords = [];
+const fmt$ = n => '$' + Number(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+
+async function openPayrollModal(empId) {
+  const emp = allEmployees.find(e => e.id === empId);
+  if (!emp) return;
+  $('payroll-emp-id').value = empId;
+  $('payroll-emp-type').value = emp.employmentType;
+  $('payroll-modal-title').textContent = 'Payroll — '+emp.firstName+' '+emp.lastName;
+  $('payroll-emp-info').textContent = emp.employmentType==='w2'
+    ? 'W-2 · '+(emp.payType==='hourly'?'$'+Number(emp.payRate).toFixed(2)+'/hr':'$'+Number(emp.payRate).toLocaleString()+'/yr salary')
+    : '1099 Contractor';
+  $('payroll-tbody').innerHTML = '<tr><td colspan="12" style="padding:20px;text-align:center;color:var(--slate)">Loading...</td></tr>';
+  const is1099 = emp.employmentType==='1099';
+  $('payroll-thead').innerHTML = is1099
+    ? '<tr><th>Period</th><th>Amount Paid</th><th>Payment Date</th><th>Method</th><th>Notes</th><th></th></tr>'
+    : '<tr><th>Period</th><th>Hrs</th><th>Gross</th><th>SS</th><th>Medicare</th><th>Federal</th><th>MO State</th><th>Other</th><th>Net Pay</th><th>Paid</th><th>Method</th><th></th></tr>';
+  openModal('payroll-modal');
+  await loadPayrollRecords(empId);
+}
+
+async function loadPayrollRecords(empId) {
+  try {
+    const d = await api('/api/admin/employees?section=payroll&employee_id='+empId);
+    payrollRecords = d.records || [];
+    renderPayroll();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function renderPayroll() {
+  const is1099 = $('payroll-emp-type').value === '1099';
+  const fmtPeriod = r => r.periodStart?fmtDate(r.periodStart)+(r.periodEnd?' – '+fmtDate(r.periodEnd):''):'';
+  if (is1099) {
+    $('payroll-tbody').innerHTML = payrollRecords.length ? payrollRecords.map(r => `
+      <tr>
+        <td class="td-muted">${fmtPeriod(r)}</td>
+        <td class="td-bold">${fmt$(r.grossPay)}</td>
+        <td class="td-muted">${fmtDate(r.paymentDate)}</td>
+        <td class="td-muted">${esc(r.paymentMethod)}</td>
+        <td class="td-muted" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.notes||'')}</td>
+        <td class="td-actions">
+          <button class="btn btn-ghost btn-sm" onclick="printPayStub(${r.id})" title="Print pay stub">🖨️ Stub</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="deletePayroll(${r.id})">🗑️</button>
+        </td>
+      </tr>`).join('') : '<tr><td colspan="6" class="empty">No payments recorded yet.</td></tr>';
+  } else {
+    $('payroll-tbody').innerHTML = payrollRecords.length ? payrollRecords.map(r => `
+      <tr>
+        <td class="td-muted" style="white-space:nowrap">${fmtPeriod(r)}</td>
+        <td class="td-muted">${Number(r.hoursRegular||0)}${Number(r.hoursOvertime||0)>0?' +'+Number(r.hoursOvertime)+'OT':''}</td>
+        <td>${fmt$(r.grossPay)}</td>
+        <td class="td-muted">${fmt$(r.deductionSs)}</td>
+        <td class="td-muted">${fmt$(r.deductionMedicare)}</td>
+        <td class="td-muted">${fmt$(r.deductionFederal)}</td>
+        <td class="td-muted">${fmt$(r.deductionState)}</td>
+        <td class="td-muted">${Number(r.deductionOther||0)>0?fmt$(r.deductionOther)+(r.deductionOtherLabel?' ('+esc(r.deductionOtherLabel)+')':''):'—'}</td>
+        <td class="td-bold">${fmt$(r.netPay)}</td>
+        <td class="td-muted">${fmtDate(r.paymentDate)}</td>
+        <td class="td-muted">${esc(r.paymentMethod)}</td>
+        <td class="td-actions">
+          <button class="btn btn-ghost btn-sm" onclick="printPayStub(${r.id})" title="Print pay stub">🖨️ Stub</button>
+          <button class="btn btn-ghost btn-sm btn-icon" onclick="deletePayroll(${r.id})">🗑️</button>
+        </td>
+      </tr>`).join('') : '<tr><td colspan="12" class="empty">No payroll records yet.</td></tr>';
+  }
+  if (payrollRecords.length) {
+    const totalGross = payrollRecords.reduce((s,r)=>s+Number(r.grossPay||0),0);
+    const totalNet   = payrollRecords.reduce((s,r)=>s+Number(r.netPay||0),0);
+    $('payroll-summary').textContent = `${payrollRecords.length} record(s) · Total Gross: ${fmt$(totalGross)} · Total Net Paid: ${fmt$(totalNet)}`;
+  } else { $('payroll-summary').textContent = ''; }
+}
+
+function openPayEntryModal() {
+  const empId   = $('payroll-emp-id').value;
+  const empType = $('payroll-emp-type').value;
+  const emp     = allEmployees.find(e => e.id===parseInt(empId));
+  ['pe-period-start','pe-period-end','pe-gross','pe-ss','pe-medicare','pe-federal','pe-state','pe-other','pe-other-label','pe-net','pe-notes'].forEach(x=>$(x).value='');
+  $('pe-hrs-reg').value='0'; $('pe-hrs-ot').value='0';
+  $('pe-method').value='check';
+  $('pe-pay-date').value=new Date().toISOString().split('T')[0];
+  $('pe-deductions-section').style.display = empType==='1099'?'none':'';
+  $('pe-hours-section').style.display = (empType==='w2'&&emp?.payType==='hourly')?'':'none';
+  openModal('pay-entry-modal');
+}
+
+function autoCalcPayroll() {
+  const empId = $('payroll-emp-id').value;
+  const emp = allEmployees.find(e=>e.id===parseInt(empId));
+  if (!emp||emp.payType!=='hourly') return;
+  const rate = Number(emp.payRate||0);
+  const reg  = parseFloat($('pe-hrs-reg').value)||0;
+  const ot   = parseFloat($('pe-hrs-ot').value)||0;
+  $('pe-gross').value = ((reg*rate)+(ot*rate*1.5)).toFixed(2);
+  autoCalcDeductions();
+}
+
+function autoCalcDeductions() {
+  const gross = parseFloat($('pe-gross').value)||0;
+  if ($('payroll-emp-type').value!=='w2') { $('pe-net').value=gross.toFixed(2); return; }
+  $('pe-ss').value       = (gross*0.062).toFixed(2);
+  $('pe-medicare').value = (gross*0.0145).toFixed(2);
+  if (!parseFloat($('pe-state').value)) $('pe-state').value=(gross*0.0495).toFixed(2);
+  autoCalcNet();
+}
+
+function autoCalcNet() {
+  const gross = parseFloat($('pe-gross').value)||0;
+  if ($('payroll-emp-type').value==='1099') { $('pe-net').value=gross.toFixed(2); return; }
+  const deductions = ['pe-ss','pe-medicare','pe-federal','pe-state','pe-other'].reduce((s,x)=>s+(parseFloat($(x).value)||0),0);
+  $('pe-net').value = Math.max(0,gross-deductions).toFixed(2);
+}
+
+async function savePayEntry() {
+  const empId   = $('payroll-emp-id').value;
+  const empType = $('payroll-emp-type').value;
+  const gross   = parseFloat($('pe-gross').value);
+  const payDate = $('pe-pay-date').value;
+  if (!gross||gross<=0) { toast('Gross pay is required.','error'); return; }
+  if (!payDate)         { toast('Payment date is required.','error'); return; }
+  const data = {
+    employee_id:    parseInt(empId),
+    period_start:   $('pe-period-start').value||null,
+    period_end:     $('pe-period-end').value||null,
+    hours_regular:  parseFloat($('pe-hrs-reg').value)||0,
+    hours_overtime: parseFloat($('pe-hrs-ot').value)||0,
+    gross_pay:      gross,
+    deduction_ss:         empType==='w2'?(parseFloat($('pe-ss').value)||0):0,
+    deduction_medicare:   empType==='w2'?(parseFloat($('pe-medicare').value)||0):0,
+    deduction_federal:    empType==='w2'?(parseFloat($('pe-federal').value)||0):0,
+    deduction_state:      empType==='w2'?(parseFloat($('pe-state').value)||0):0,
+    deduction_other:      empType==='w2'?(parseFloat($('pe-other').value)||0):0,
+    deduction_other_label: $('pe-other-label').value.trim(),
+    net_pay:        parseFloat($('pe-net').value)||gross,
+    payment_date:   payDate,
+    payment_method: $('pe-method').value,
+    notes:          $('pe-notes').value.trim(),
+  };
+  try {
+    await api('/api/admin/employees?section=payroll', {method:'POST', body:JSON.stringify(data)});
+    toast('Pay entry saved!');
+    closeModal('pay-entry-modal');
+    await loadPayrollRecords(empId);
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function deletePayroll(id) {
+  const empId = $('payroll-emp-id').value;
+  confirmDelete('Delete this payroll record?', async () => {
+    try { await api('/api/admin/employees?section=payroll&id='+id, {method:'DELETE'}); toast('Deleted.'); await loadPayrollRecords(empId); }
+    catch(e) { toast(e.message,'error'); }
+  });
+}
+
+function printPayStub(id) {
+  const r = payrollRecords.find(x => x.id === id);
+  if (!r) return;
+  const empId = parseInt($('payroll-emp-id').value);
+  const emp   = allEmployees.find(e => e.id === empId) || {};
+  const is1099 = (emp.employmentType === '1099');
+
+  const fmtPeriodStr = r.periodStart
+    ? fmtDate(r.periodStart) + (r.periodEnd ? ' – ' + fmtDate(r.periodEnd) : '')
+    : '—';
+  const methodLabel = { check:'Check', direct_deposit:'Direct Deposit', cash:'Cash', zelle:'Zelle' }[r.paymentMethod] || r.paymentMethod;
+  const empName  = esc((emp.firstName||'') + ' ' + (emp.lastName||''));
+  const empAddr  = esc(emp.address || '');
+  const payRate  = emp.payType === 'hourly'
+    ? '$' + Number(emp.payRate||0).toFixed(2) + ' / hr'
+    : '$' + Number(emp.payRate||0).toLocaleString() + ' / yr (salary)';
+
+  // Build earnings rows (4-col: description, details, current, ytd)
+  let earningsRows = '';
+  if (!is1099 && emp.payType === 'hourly') {
+    const reg = Number(r.hoursRegular||0);
+    const ot  = Number(r.hoursOvertime||0);
+    const rate = Number(emp.payRate||0);
+    const ytdReg = ytd.hoursReg * rate;
+    const ytdOt  = ytd.hoursOt  * rate * 1.5;
+    if (reg > 0) earningsRows += `<tr><td>Regular Pay</td><td>${reg} hrs @ ${payRate}</td><td>${fmt$(reg*rate)}</td><td style="color:#6b7280">${fmt$(ytdReg)}</td></tr>`;
+    if (ot  > 0) earningsRows += `<tr><td>Overtime Pay (1.5x)</td><td>${ot} hrs @ $${(rate*1.5).toFixed(2)}/hr</td><td>${fmt$(ot*rate*1.5)}</td><td style="color:#6b7280">${fmt$(ytdOt)}</td></tr>`;
+  }
+  if (!earningsRows) earningsRows = `<tr><td colspan="2">Gross Pay</td><td>${fmt$(r.grossPay)}</td><td style="color:#6b7280">${fmt$(ytd.gross)}</td></tr>`;
+
+  // Build deductions rows
+  let deductionRows = '', totalDeductions = 0;
+  if (!is1099) {
+    const deds = [
+      ['Social Security (6.2%)', r.deductionSs],
+      ['Medicare (1.45%)',       r.deductionMedicare],
+      ['Federal Income Tax',     r.deductionFederal],
+      ['Missouri State Tax',     r.deductionState],
+      [r.deductionOtherLabel || 'Other', r.deductionOther],
+    ];
+    deds.forEach(([label, amt]) => {
+      const a = Number(amt||0);
+      if (a > 0) { totalDeductions += a; deductionRows += `<tr><td>${label}</td><td>${fmt$(a)}</td></tr>`; }
+    });
+  }
+
+  // YTD — all records in same calendar year up to and including this payment date
+  const stubYear = new Date(r.paymentDate).getFullYear();
+  const stubDate = new Date(r.paymentDate);
+  const ytdRecords = payrollRecords.filter(x => {
+    const d = new Date(x.paymentDate);
+    return d.getFullYear() === stubYear && d <= stubDate;
+  });
+  const ytdSum = key => ytdRecords.reduce((s, x) => s + Number(x[key]||0), 0);
+  const ytd = {
+    gross:     ytdSum('grossPay'),
+    ss:        ytdSum('deductionSs'),
+    medicare:  ytdSum('deductionMedicare'),
+    federal:   ytdSum('deductionFederal'),
+    state:     ytdSum('deductionState'),
+    other:     ytdSum('deductionOther'),
+    net:       ytdSum('netPay'),
+    hoursReg:  ytdSum('hoursRegular'),
+    hoursOt:   ytdSum('hoursOvertime'),
+  };
+  const ytdDeductions = ytd.ss + ytd.medicare + ytd.federal + ytd.state + ytd.other;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Pay Stub — ${empName} — ${fmtDate(r.paymentDate)}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;color:#111;background:#fff;padding:32px}
+  .stub{max-width:680px;margin:0 auto;border:1px solid #ccc;border-radius:4px;overflow:hidden}
+  .header{background:#0D1B2A;color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-start}
+  .co-name{font-size:18px;font-weight:700;letter-spacing:.5px}
+  .co-sub{font-size:11px;color:#C9A84C;margin-top:2px}
+  .co-info{font-size:11px;color:#9ca3af;margin-top:6px;line-height:1.6}
+  .stub-title{font-size:13px;font-weight:700;text-align:right}
+  .stub-date{font-size:12px;color:#9ca3af;text-align:right;margin-top:4px}
+  .section{padding:16px 24px;border-bottom:1px solid #e5e7eb}
+  .section:last-child{border-bottom:none}
+  .section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#6b7280;margin-bottom:10px}
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}
+  .info-row{display:flex;flex-direction:column;gap:1px}
+  .info-label{font-size:10px;color:#6b7280}
+  .info-val{font-size:13px;font-weight:600}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;padding:4px 0;border-bottom:1px solid #e5e7eb}
+  td{padding:5px 0;font-size:12px;border-bottom:1px solid #f3f4f6}
+  td:last-child{text-align:right;font-weight:600}
+  .totals-row td{font-weight:700;border-top:2px solid #0D1B2A;border-bottom:none;padding-top:8px}
+  .net-section{background:#f9fafb;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}
+  .net-label{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+  .net-amount{font-size:24px;font-weight:700;color:#0D1B2A}
+  .footer{padding:12px 24px;font-size:10px;color:#9ca3af;text-align:center;background:#f9fafb;border-top:1px solid #e5e7eb}
+  @media print{
+    body{padding:0}
+    .stub{border:none;border-radius:0;max-width:100%}
+    .no-print{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="no-print" style="text-align:center;margin-bottom:16px">
+  <button onclick="window.print()" style="background:#0D1B2A;color:#fff;border:none;padding:10px 24px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer">🖨️ Print Pay Stub</button>
+</div>
+<div class="stub">
+  <div class="header">
+    <div>
+      <div class="co-name">Missouri Construction Service</div>
+      <div class="co-sub">EMPLOYER PAY STATEMENT</div>
+      <div class="co-info">St. Louis, MO<br>missouriconstructionservice@gmail.com</div>
+    </div>
+    <div>
+      <div class="stub-title">PAY STUB</div>
+      <div class="stub-date">Payment Date: ${fmtDate(r.paymentDate)}</div>
+      <div class="stub-date">Method: ${methodLabel}</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Employee Information</div>
+    <div class="info-grid">
+      <div class="info-row"><span class="info-label">Name</span><span class="info-val">${empName}</span></div>
+      ${empAddr ? `<div class="info-row"><span class="info-label">Address</span><span class="info-val">${empAddr}</span></div>` : ''}
+      <div class="info-row"><span class="info-label">Type</span><span class="info-val">${is1099?'1099 Contractor':'W-2 Employee'}</span></div>
+      ${!is1099?`<div class="info-row"><span class="info-label">Pay Rate</span><span class="info-val">${payRate}</span></div>`:''}
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Pay Period</div>
+    <div class="info-grid">
+      <div class="info-row"><span class="info-label">Period</span><span class="info-val">${fmtPeriodStr}</span></div>
+      <div class="info-row"><span class="info-label">Payment Date</span><span class="info-val">${fmtDate(r.paymentDate)}</span></div>
+      ${!is1099&&Number(r.hoursRegular||0)>0?`<div class="info-row"><span class="info-label">Regular Hours</span><span class="info-val">${Number(r.hoursRegular)}</span></div>`:''}
+      ${!is1099&&Number(r.hoursOvertime||0)>0?`<div class="info-row"><span class="info-label">Overtime Hours</span><span class="info-val">${Number(r.hoursOvertime)}</span></div>`:''}
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Earnings</div>
+    <table>
+      <thead><tr><th>Description</th><th>Details</th><th style="text-align:right">Current</th><th style="text-align:right">YTD ${stubYear}</th></tr></thead>
+      <tbody>${earningsRows}
+      <tr class="totals-row"><td colspan="2">Gross Pay</td><td>${fmt$(r.grossPay)}</td><td>${fmt$(ytd.gross)}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  ${!is1099&&deductionRows?`
+  <div class="section">
+    <div class="section-title">Deductions</div>
+    <table>
+      <thead><tr><th>Description</th><th style="text-align:right">Current</th><th style="text-align:right">YTD ${stubYear}</th></tr></thead>
+      <tbody>
+      ${[
+        ['Social Security (6.2%)', r.deductionSs, ytd.ss],
+        ['Medicare (1.45%)',       r.deductionMedicare, ytd.medicare],
+        ['Federal Income Tax',     r.deductionFederal, ytd.federal],
+        ['Missouri State Tax',     r.deductionState, ytd.state],
+        [esc(r.deductionOtherLabel||'Other'), r.deductionOther, ytd.other],
+      ].filter(([,cur])=>Number(cur||0)>0).map(([label,cur,y])=>
+        `<tr><td>${label}</td><td>${fmt$(cur)}</td><td style="color:#6b7280">${fmt$(y)}</td></tr>`
+      ).join('')}
+      <tr class="totals-row"><td>Total Deductions</td><td>${fmt$(totalDeductions)}</td><td>${fmt$(ytdDeductions)}</td></tr>
+      </tbody>
+    </table>
+  </div>`:''}
+
+  <div class="net-section">
+    <div>
+      <div class="net-label">Net Pay${is1099?' (1099 — no tax withheld)':''}</div>
+      <div style="font-size:11px;color:#6b7280;margin-top:4px">YTD Net Pay (${stubYear}): ${fmt$(ytd.net)}</div>
+    </div>
+    <div class="net-amount">${fmt$(r.netPay)}</div>
+  </div>
+
+  ${r.notes?`<div class="section"><div class="section-title">Notes</div><div style="font-size:12px;color:#374151">${esc(r.notes)}</div></div>`:''}
+
+  <div class="footer">This pay stub is for record-keeping purposes. Missouri Construction Service &middot; St. Louis, MO</div>
+</div>
+</body></html>`;
+
+  const win = window.open('', '_blank', 'width=760,height=900');
+  win.document.write(html);
+  win.document.close();
+}
+
+// ─── Documents ────────────────────────────────────────────────
+let employeeDocs = [];
+const docTypeLabels = { w4:'W-4', i9:'I-9', contract:'Contract', license:'License/Cert', insurance:'Insurance', id:'Photo ID', other:'Other' };
+
+async function openDocsModal(empId) {
+  const emp = allEmployees.find(e=>e.id===empId);
+  if (!emp) return;
+  $('docs-emp-id').value = empId;
+  $('docs-modal-title').textContent = 'Documents — '+emp.firstName+' '+emp.lastName;
+  $('doc-name').value=''; $('doc-type').value='other';
+  $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 20MB';
+  $('docs-tbody').innerHTML='<tr><td colspan="4" style="padding:16px;text-align:center;color:var(--slate)">Loading...</td></tr>';
+  openModal('docs-modal');
+  await loadDocs(empId);
+}
+
+async function loadDocs(empId) {
+  try {
+    const d = await api('/api/admin/employees?section=docs&employee_id='+empId);
+    employeeDocs = d.documents||[];
+    renderDocs();
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function renderDocs() {
+  $('docs-tbody').innerHTML = employeeDocs.length ? employeeDocs.map(d=>`
+    <tr>
+      <td class="td-bold">${esc(d.documentName)}</td>
+      <td><span class="badge badge-orange">${docTypeLabels[d.documentType]||esc(d.documentType)}</span></td>
+      <td class="td-muted">${fmtDate(d.uploadedAt)}</td>
+      <td class="td-actions">
+        <a href="${esc(d.fileUrl)}" target="_blank" class="btn btn-ghost btn-sm">⬇ View</a>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteDoc(${d.id})" title="Delete">🗑️</button>
+      </td>
+    </tr>`).join('') : '<tr><td colspan="4" class="empty">No documents uploaded yet.</td></tr>';
+}
+
+function previewDocFile(input) {
+  const file = input.files[0];
+  if (file) $('doc-file-name').textContent = file.name+' ('+(file.size/1024).toFixed(0)+' KB)';
+}
+
+async function uploadEmployeeDoc() {
+  const empId = $('docs-emp-id').value;
+  const name  = $('doc-name').value.trim();
+  const type  = $('doc-type').value;
+  const file  = $('doc-file-input').files[0];
+  if (!name) { toast('Document name is required.','error'); return; }
+  if (!file) { toast('Please select a file.','error'); return; }
+  const btn = $('doc-upload-btn');
+  btn.textContent='Uploading...'; btn.disabled=true;
+  try {
+    const fd=new FormData(); fd.append('file',file); fd.append('type','employee-docs');
+    const uploadRes=await fetch('/api/admin/upload',{method:'POST',body:fd});
+    const uploaded=await uploadRes.json();
+    if (!uploadRes.ok) throw new Error(uploaded.error);
+    await api('/api/admin/employees?section=docs',{method:'POST',body:JSON.stringify({
+      employee_id:parseInt(empId), document_name:name, document_type:type,
+      file_url:uploaded.url, file_type:file.type,
+    })});
+    toast('Document uploaded!');
+    $('doc-name').value=''; $('doc-type').value='other';
+    $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 20MB';
+    await loadDocs(empId);
+  } catch(e) { toast(e.message,'error'); }
+  finally { btn.textContent='Upload Document'; btn.disabled=false; }
+}
+
+function deleteDoc(id) {
+  const empId=$('docs-emp-id').value;
+  confirmDelete('Delete this document?', async ()=>{
+    try { await api('/api/admin/employees?section=docs&id='+id,{method:'DELETE'}); toast('Deleted.'); await loadDocs(empId); }
+    catch(e) { toast(e.message,'error'); }
+  });
 }
 
 // ─── Auth ─────────────────────────────────────────────────────

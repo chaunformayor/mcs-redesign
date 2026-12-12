@@ -6,8 +6,9 @@ import { requireAdmin } from '../../lib/auth.js'
 // Disable Vercel's default body parser so formidable can handle multipart
 export const config = { api: { bodyParser: false } }
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-const MAX_SIZE = 8 * 1024 * 1024 // 8 MB
+const IMG_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+const DOC_TYPES = new Set(['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+const MAX_SIZE = 20 * 1024 * 1024 // 20 MB
 
 export default async function handler(req, res) {
   if (!(await requireAdmin(req, res))) return
@@ -23,11 +24,13 @@ export default async function handler(req, res) {
     const file = Array.isArray(files.file) ? files.file[0] : files.file
     if (!file) return res.status(400).json({ error: 'No file provided' })
 
-    if (!ALLOWED_TYPES.includes(file.mimetype)) {
-      return res.status(400).json({ error: 'Invalid file type. Allowed: JPEG, PNG, GIF, WebP' })
+    const folder = (Array.isArray(fields.type) ? fields.type[0] : fields.type) || 'uploads'
+    const isDocUpload = folder === 'employee-docs'
+    const allowed = isDocUpload ? new Set([...IMG_TYPES, ...DOC_TYPES]) : IMG_TYPES
+    if (!allowed.has(file.mimetype)) {
+      return res.status(400).json({ error: isDocUpload ? 'Invalid file type. Allowed: JPEG, PNG, GIF, WebP, PDF, Word' : 'Invalid file type. Allowed: JPEG, PNG, GIF, WebP' })
     }
 
-    const folder = (Array.isArray(fields.type) ? fields.type[0] : fields.type) || 'uploads'
     const ext    = file.originalFilename?.split('.').pop() || 'jpg'
     const name   = `${folder}/${Date.now()}.${ext}`
 

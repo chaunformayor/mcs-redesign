@@ -118,6 +118,68 @@ model JobApplication {
   @@map("job_applications")
 }
 
+model Employee {
+  id               Int               @id @default(autoincrement())
+  firstName        String            @map("first_name")
+  lastName         String            @map("last_name")
+  email            String?
+  phone            String?
+  address          String?
+  position         String?
+  department       String?
+  employmentType   String            @default("w2")     @map("employment_type")
+  payType          String            @default("hourly")  @map("pay_type")
+  payRate          Decimal           @default(0)         @map("pay_rate")     @db.Decimal(10, 2)
+  hireDate         DateTime?         @map("hire_date")  @db.Date
+  status           String            @default("active")
+  emergencyContact String?           @map("emergency_contact")
+  emergencyPhone   String?           @map("emergency_phone")
+  notes            String?           @db.Text
+  createdAt        DateTime          @default(now())    @map("created_at")
+  updatedAt        DateTime          @updatedAt         @map("updated_at")
+  payrollRecords   PayrollRecord[]
+  documents        EmployeeDocument[]
+
+  @@map("employees")
+}
+
+model PayrollRecord {
+  id                  Int       @id @default(autoincrement())
+  employeeId          Int       @map("employee_id")
+  periodStart         DateTime? @map("period_start")       @db.Date
+  periodEnd           DateTime? @map("period_end")         @db.Date
+  hoursRegular        Decimal   @default(0) @map("hours_regular")    @db.Decimal(6, 2)
+  hoursOvertime       Decimal   @default(0) @map("hours_overtime")   @db.Decimal(6, 2)
+  grossPay            Decimal   @map("gross_pay")          @db.Decimal(10, 2)
+  deductionSs         Decimal   @default(0) @map("deduction_ss")     @db.Decimal(10, 2)
+  deductionMedicare   Decimal   @default(0) @map("deduction_medicare") @db.Decimal(10, 2)
+  deductionFederal    Decimal   @default(0) @map("deduction_federal") @db.Decimal(10, 2)
+  deductionState      Decimal   @default(0) @map("deduction_state")  @db.Decimal(10, 2)
+  deductionOther      Decimal   @default(0) @map("deduction_other")  @db.Decimal(10, 2)
+  deductionOtherLabel String?   @map("deduction_other_label")
+  netPay              Decimal   @map("net_pay")            @db.Decimal(10, 2)
+  paymentDate         DateTime  @map("payment_date")       @db.Date
+  paymentMethod       String    @default("check")          @map("payment_method")
+  notes               String?   @db.Text
+  createdAt           DateTime  @default(now())            @map("created_at")
+  employee            Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("payroll_records")
+}
+
+model EmployeeDocument {
+  id           Int      @id @default(autoincrement())
+  employeeId   Int      @map("employee_id")
+  documentName String   @map("document_name")
+  documentType String   @default("other") @map("document_type")
+  fileUrl      String   @map("file_url")
+  fileType     String?  @map("file_type")
+  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("employee_documents")
+}
+
 model SiteSetting {
   id           Int      @id @default(autoincrement())
   settingKey   String   @unique @map("setting_key")
