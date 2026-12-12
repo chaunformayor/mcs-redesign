@@ -1834,9 +1834,11 @@ function printPayStub(id) {
 </div>
 </body></html>`;
 
-  const win = window.open('', '_blank', 'width=760,height=900');
-  win.document.write(html);
-  win.document.close();
+  const blob = new Blob([html], {type:'text/html'});
+  const url  = URL.createObjectURL(blob);
+  const win  = window.open(url, '_blank');
+  if (!win) toast('Allow popups for this site to print pay stubs.', 'error');
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 // ─── Documents ────────────────────────────────────────────────
