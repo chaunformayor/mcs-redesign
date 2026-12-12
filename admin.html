@@ -370,11 +370,14 @@
 
     <!-- HR / EMPLOYEES -->
     <div id="view-hr" class="view">
-      <div class="tab-row">
-        <button class="tab-pill active" onclick="filterHR('active',this)">Active</button>
-        <button class="tab-pill" onclick="filterHR('inactive',this)">Inactive</button>
-        <button class="tab-pill" onclick="filterHR('terminated',this)">Terminated</button>
-        <button class="tab-pill" onclick="filterHR('all',this)">All</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+        <div class="tab-row" style="margin:0">
+          <button class="tab-pill active" onclick="filterHR('active',this)">Active</button>
+          <button class="tab-pill" onclick="filterHR('inactive',this)">Inactive</button>
+          <button class="tab-pill" onclick="filterHR('terminated',this)">Terminated</button>
+          <button class="tab-pill" onclick="filterHR('all',this)">All</button>
+        </div>
+        <button class="btn btn-primary" onclick="openInvite()">✉️ Invite new hire by email</button>
       </div>
       <div class="card">
         <div class="tbl-wrap">
@@ -623,6 +626,79 @@
   </div>
 </div>
 
+<!-- INVITE (ONLINE PAPERWORK) MODAL -->
+<div class="modal-overlay" id="invite-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="invite-title">Invite new hire</h2>
+      <button class="modal-close" onclick="closeModal('invite-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="invite-new">
+        <p style="font-size:13px;color:var(--slate);margin-bottom:16px">Enter the basics. They get a private link to fill in their own information and sign their W-4 (or W-9 for a 1099 contractor).</p>
+        <div class="form-row">
+          <div class="form-group"><label>First Name <span class="required">*</span></label><input type="text" id="inv-first" /></div>
+          <div class="form-group"><label>Last Name <span class="required">*</span></label><input type="text" id="inv-last" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Their Email <span class="required">*</span></label><input type="email" id="inv-email" /></div>
+          <div class="form-group"><label>Employment Type</label>
+            <select id="inv-type" onchange="$('inv-pay').style.display=this.value==='1099'?'none':''">
+              <option value="w2">W-2 Employee</option>
+              <option value="1099">1099 Contractor</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Position / Role</label><input type="text" id="inv-position" placeholder="Carpenter, Foreman, etc." /></div>
+          <div class="form-group"><label>Start Date</label><input type="date" id="inv-hire-date" /></div>
+        </div>
+        <div class="form-row" id="inv-pay">
+          <div class="form-group"><label>Pay Type</label>
+            <select id="inv-pay-type"><option value="hourly">Hourly</option><option value="salary">Salary (Annual)</option></select>
+          </div>
+          <div class="form-group"><label>Pay Rate ($)</label><input type="number" id="inv-rate" step="0.01" min="0" placeholder="0.00" /></div>
+        </div>
+      </div>
+      <div id="invite-send" style="display:none">
+        <p style="font-size:14px;margin-bottom:14px" id="invite-to"></p>
+        <div class="form-group"><label>Private link (works once)</label><input type="text" id="invite-link" readonly onclick="this.select()" /></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn btn-primary" id="invite-gmail" target="_blank" rel="noopener" style="text-decoration:none">✉️ Open in Gmail</a>
+          <a class="btn btn-ghost" id="invite-mailto" style="text-decoration:none">Open in email app</a>
+          <button class="btn btn-ghost" onclick="copyInviteLink()">Copy link</button>
+        </div>
+        <p style="font-size:12px;color:var(--slate);margin-top:12px">Nothing is sent until you press Send in your email. This link is shown only now; you can always make a new one.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('invite-modal')">Close</button>
+      <button class="btn btn-primary" id="invite-create" onclick="createInvite()">Create link</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIGNED TAX FORMS MODAL -->
+<div class="modal-overlay" id="forms-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="forms-modal-title">Signed Forms</h2>
+      <button class="modal-close" onclick="closeModal('forms-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="forms-note" style="font-size:12px;background:#fff7ed;color:#c2410c;border-radius:8px;padding:10px 12px;margin-bottom:14px;display:none">
+        Missouri requires a copy of the MO W-4 within 20 days of hire: withholding@dor.mo.gov or fax 877-573-6172.
+      </div>
+      <div id="forms-preview"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="forms-reveal" onclick="toggleTin()">Show full number</button>
+      <button class="btn btn-primary" onclick="printTaxForms()">🖨️ Print / Save PDF</button>
+      <button class="btn btn-ghost" onclick="closeModal('forms-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- PAYROLL HISTORY MODAL -->
 <div class="modal-overlay" id="payroll-modal">
   <div class="modal modal-lg">
@@ -678,7 +754,7 @@
         </div>
         <div class="form-row">
           <div class="form-group"><label>Federal Withholding</label><input type="number" id="pe-federal" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
-          <div class="form-group"><label>MO State (~4.95%)</label><input type="number" id="pe-state" step="0.01" min="0" placeholder="0.00" oninput="this.dataset.userSet='1';autoCalcNet()" /></div>
+          <div class="form-group"><label>MO State (~4.7%)</label><input type="number" id="pe-state" step="0.01" min="0" placeholder="0.00" oninput="this.dataset.userSet='1';autoCalcNet()" /></div>
         </div>
         <div class="form-row">
           <div class="form-group"><label>Other Deduction Label</label><input type="text" id="pe-other-label" placeholder="e.g. Health Insurance" /></div>
@@ -742,7 +818,7 @@
             <input type="file" id="doc-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp" onchange="previewDocFile(this)" />
             <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
             <p>Click to select file</p>
-            <span id="doc-file-name">PDF, JPG, PNG — max 20MB</span>
+            <span id="doc-file-name">PDF, JPG, PNG — max 10MB</span>
           </div>
         </div>
         <button class="btn btn-primary" id="doc-upload-btn" onclick="uploadEmployeeDoc()">Upload Document</button>
@@ -1388,14 +1464,28 @@ function viewApp(id) {
 
 // ─── HR / Employees ───────────────────────────────────────────
 let allEmployees = [], hrFilter = 'active';
+let onboarding = {}, formsOnFile = new Set();
 
 async function loadHR() {
   try {
-    const d = await api('/api/admin/employees');
+    const [d, o] = await Promise.all([api('/api/admin/employees'), api('/api/admin/employees?section=onboarding')]);
     allEmployees = d.employees || [];
+    onboarding = {};
+    for (const i of o.invites || []) onboarding[i.employeeId] = i; // oldest first, so the newest wins
+    formsOnFile = new Set(o.withForms || []);
     renderEmployees();
     updateTime();
   } catch(e) { toast(e.message, 'error'); }
+}
+
+function onboardingBadge(id) {
+  const invite = onboarding[id];
+  if (invite && !invite.completedAt) {
+    return new Date(invite.expiresAt) > new Date()
+      ? '<span class="badge badge-new">Invite sent</span>'
+      : '<span class="badge badge-inactive">Invite expired</span>';
+  }
+  return formsOnFile.has(id) ? '<span class="badge badge-active">Forms signed</span>' : '';
 }
 
 function filterHR(f, btn) {
@@ -1419,7 +1509,7 @@ function renderEmployees() {
       ? '<span class="badge badge-inactive">Inactive</span>'
       : '<span class="badge badge-terminated">Terminated</span>';
     return `<tr>
-      <td class="td-bold">${name}${e.phone?`<br><span class="td-muted">${esc(e.phone)}</span>`:''}${e.email?`<br><span class="td-muted">${esc(e.email)}</span>`:''}</td>
+      <td class="td-bold">${name}${e.phone?`<br><span class="td-muted">${esc(e.phone)}</span>`:''}${e.email?`<br><span class="td-muted">${esc(e.email)}</span>`:''}${onboardingBadge(e.id)?`<br>${onboardingBadge(e.id)}`:''}</td>
       <td class="td-muted">${esc(e.position||'—')}</td>
       <td>${typeBadge}</td>
       <td class="td-muted">${payInfo}</td>
@@ -1428,6 +1518,8 @@ function renderEmployees() {
       <td class="td-actions">
         <button class="btn btn-ghost btn-sm" onclick="openPayrollModal(${e.id})" title="Payroll history">💰 Pay</button>
         <button class="btn btn-ghost btn-sm" onclick="openDocsModal(${e.id})" title="Documents">📄 Docs</button>
+        ${formsOnFile.has(e.id) ? `<button class="btn btn-ghost btn-sm" onclick="openFormsModal(${e.id})" title="Signed tax forms">📋 Forms</button>` : ''}
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="openInvite(${e.id})" title="Email paperwork link">✉️</button>
         <button class="btn btn-ghost btn-sm btn-icon" onclick="openEmpModal(${e.id})" title="Edit">✏️</button>
         <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteEmployee(${e.id})" title="Delete">🗑️</button>
       </td>
@@ -1486,10 +1578,216 @@ async function saveEmployee() {
 
 function deleteEmployee(id) {
   const emp = allEmployees.find(e => e.id === id);
-  confirmDelete(`Remove ${emp?emp.firstName+' '+emp.lastName:'this employee'}? All payroll and documents will be deleted.`, async () => {
+  confirmDelete(`Remove ${emp?emp.firstName+' '+emp.lastName:'this employee'}? All payroll, documents and signed tax forms will be deleted. Tax records must be kept for years, so for someone you've paid, set them to Terminated instead.`, async () => {
     try { await api('/api/admin/employees?id='+id, {method:'DELETE'}); toast('Employee removed.'); loadHR(); }
     catch(e) { toast(e.message,'error'); }
   });
+}
+
+// ─── Online paperwork ─────────────────────────────────────────
+let inviteEmployeeId = null;
+
+function openInvite(empId) {
+  const emp = empId ? allEmployees.find(e => e.id === empId) : null;
+  if (emp && !emp.email) { toast('Add their email address first.', 'error'); openEmpModal(emp.id); return; }
+  inviteEmployeeId = emp ? emp.id : null;
+  ['inv-first','inv-last','inv-email','inv-position','inv-hire-date','inv-rate'].forEach(x => $(x).value = '');
+  $('inv-type').value = 'w2'; $('inv-pay-type').value = 'hourly'; $('inv-pay').style.display = '';
+  $('invite-title').textContent = emp ? 'Email paperwork to ' + emp.firstName + ' ' + emp.lastName : 'Invite new hire';
+  $('invite-new').style.display = emp ? 'none' : '';
+  $('invite-send').style.display = 'none';
+  $('invite-create').style.display = '';
+  openModal('invite-modal');
+  if (emp) createInvite();
+}
+
+async function createInvite() {
+  const data = inviteEmployeeId ? { employee_id: inviteEmployeeId } : {
+    first_name:$('inv-first').value.trim(), last_name:$('inv-last').value.trim(),
+    email:$('inv-email').value.trim(), employment_type:$('inv-type').value,
+    position:$('inv-position').value.trim(), hire_date:$('inv-hire-date').value || null,
+    pay_type:$('inv-pay-type').value, pay_rate:parseFloat($('inv-rate').value) || 0,
+  };
+  const btn = $('invite-create');
+  btn.disabled = true;
+  try {
+    const d = await api('/api/admin/employees?section=invite', {method:'POST', body:JSON.stringify(data)});
+    showInvite(d.employee, location.origin + '/onboard#t=' + d.token, d.expiresAt);
+    loadHR();
+  } catch(e) {
+    toast(e.message, 'error');
+    if (inviteEmployeeId) closeModal('invite-modal');
+  } finally { btn.disabled = false; }
+}
+
+function showInvite(emp, link, expiresAt) {
+  const is1099 = emp.employmentType === '1099';
+  const expires = new Date(expiresAt).toLocaleDateString('en-US', {month:'long', day:'numeric'});
+  const subject = 'Missouri Construction Service: your ' + (is1099 ? 'W-9 and contractor information' : 'new hire paperwork');
+  const body = [
+    `Hi ${emp.firstName},`, '',
+    'Welcome to Missouri Construction Service. Please fill out your paperwork online with this private link:', '',
+    link, '',
+    `It takes about 5 minutes. Have your ${is1099 ? 'Social Security number or EIN' : 'Social Security number'} handy.`,
+    `The link works once and expires on ${expires}.`, '',
+    'Thank you,', 'Missouri Construction Service',
+  ].join('\r\n');
+  const q = encodeURIComponent;
+  $('invite-to').textContent = `Send this to ${emp.firstName} at ${emp.email}. It expires ${expires}, and any earlier unused link no longer works.`;
+  $('invite-link').value = link;
+  $('invite-gmail').href = `https://mail.google.com/mail/?view=cm&fs=1&to=${q(emp.email)}&su=${q(subject)}&body=${q(body)}`;
+  $('invite-mailto').href = `mailto:${q(emp.email)}?subject=${q(subject)}&body=${q(body)}`;
+  $('invite-new').style.display = 'none';
+  $('invite-create').style.display = 'none';
+  $('invite-send').style.display = '';
+}
+
+async function copyInviteLink() {
+  try { await navigator.clipboard.writeText($('invite-link').value); toast('Link copied.'); }
+  catch { $('invite-link').select(); toast('Press Ctrl+C to copy the link.', 'error'); }
+}
+
+// ─── Signed tax forms ─────────────────────────────────────────
+let taxForms = [], taxFormsEmp = null, fullTins = null;
+
+async function openFormsModal(empId) {
+  taxFormsEmp = allEmployees.find(e => e.id === empId);
+  if (!taxFormsEmp) return;
+  taxForms = []; fullTins = null;
+  $('forms-modal-title').textContent = 'Signed Forms — ' + taxFormsEmp.firstName + ' ' + taxFormsEmp.lastName;
+  $('forms-preview').textContent = 'Loading...';
+  $('forms-note').style.display = 'none';
+  $('forms-reveal').textContent = 'Show full number';
+  openModal('forms-modal');
+  try {
+    const d = await api('/api/admin/employees?section=forms&employee_id=' + empId);
+    taxForms = d.forms || [];
+    $('forms-note').style.display = taxForms.some(f => f.formType === 'mo_w4') ? '' : 'none';
+    renderTaxForms();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function fetchTins() {
+  const pairs = await Promise.all(taxForms.map(async f => {
+    const d = await api('/api/admin/employees?section=reveal', {method:'POST', body:JSON.stringify({form_id:f.id})});
+    return [f.id, d.tin];
+  }));
+  return new Map(pairs);
+}
+
+async function toggleTin() {
+  try {
+    fullTins = fullTins ? null : await fetchTins();
+    $('forms-reveal').textContent = fullTins ? 'Hide number' : 'Show full number';
+    renderTaxForms();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function formatTin(form, tins) {
+  const isEin = form.data.tinType === 'ein';
+  const tin = tins?.get(form.id);
+  if (!tin) return (isEin ? '••-•••' : '•••-••-') + form.tinLast4;
+  return isEin ? tin.slice(0,2) + '-' + tin.slice(2) : tin.slice(0,3) + '-' + tin.slice(3,5) + '-' + tin.slice(5);
+}
+
+function taxFormHtml(form, tins) {
+  const d = form.data, money = n => fmt$(n), yesNo = v => v ? 'Yes' : 'No';
+  const fullName = [d.firstName, d.middleInitial, d.lastName].filter(Boolean).join(' ');
+  const street = [d.address, d.apt].filter(Boolean).join(', ');
+  const cityLine = `${d.city}, ${d.state} ${d.zip}`;
+  let title, rows, oath;
+
+  if (form.formType === 'w4') {
+    title = `Form W-4 — Employee's Withholding Certificate (${form.taxYear})`;
+    const filing = { single:'Single or Married filing separately', married_jointly:'Married filing jointly or Qualifying surviving spouse', head_of_household:'Head of household' };
+    rows = [
+      ['1(a) First name and middle initial', [d.firstName, d.middleInitial].filter(Boolean).join(' ')],
+      ['Last name', d.lastName], ['Address', street], ['City, state, ZIP', cityLine],
+      ['1(b) Social security number', formatTin(form, tins)],
+      ['1(c) Filing status', d.exempt ? '—' : filing[d.filingStatus]],
+    ];
+    if (!d.exempt) rows.push(
+      ['2(c) Two jobs box', d.multipleJobs ? 'Checked' : 'Not checked'],
+      ['3(a) Qualifying children under 17', `${d.childrenUnder17} × $2,200`],
+      ['3(b) Other dependents', `${d.otherDependents} × $500`],
+      ['3 Total (includes other credits of ' + money(d.otherCredits) + ')', money(d.step3Total)],
+      ['4(a) Other income', money(d.otherIncome)],
+      ['4(b) Deductions', money(d.deductions)],
+      ['4(c) Extra withholding per pay period', money(d.extraWithholding)],
+    );
+    rows.push(['Exempt from withholding', d.exempt
+      ? `Yes — claims exemption for ${form.taxYear}, certifies meeting both conditions, and will submit a new Form W-4 for ${form.taxYear + 1}`
+      : 'No']);
+    oath = 'Under penalties of perjury, I declare that this certificate, to the best of my knowledge and belief, is true, correct, and complete.';
+  } else if (form.formType === 'mo_w4') {
+    title = 'Form MO W-4 — Employee’s Withholding Certificate (Missouri)';
+    const filing = { single_mws_mfs:'Single or Married Spouse Works or Married Filing Separate', married_spouse_not_working:'Married (Spouse does not work)', head_of_household:'Head of Household' };
+    const exempt = {
+      refund:'Exempt: had a right to a refund of all Missouri income tax withheld last year and expects no tax liability this year',
+      scra:'Exempt: Servicemember Civil Relief Act / Military Spouses Residency Relief Act',
+      military:'Exempt: active duty military income deduction',
+    };
+    rows = [
+      ['Full name', fullName], ['Social security number', formatTin(form, tins)],
+      ['Home address', street], ['City, state, ZIP', cityLine],
+      ['1. Filing status', filing[d.filingStatus]],
+      ['2. Additional withholding per pay period', money(d.additionalWithholding)],
+      ['3. Reduced withholding per pay period', d.reducedWithholding == null ? '—' : money(d.reducedWithholding)],
+      ['4. Exempt status', exempt[d.exemptReason] || 'Not claimed'],
+    ];
+    oath = 'Under penalties of perjury, I certify that the information provided on this form is true and accurate.';
+  } else {
+    title = 'Form W-9 — Request for Taxpayer Identification Number and Certification (Rev. March 2024)';
+    const cls = { individual:'Individual/sole proprietor', c_corp:'C corporation', s_corp:'S corporation', partnership:'Partnership', trust:'Trust/estate', llc:'LLC — ' + d.llcClass, other:'Other — ' + d.otherDescription };
+    rows = [
+      ['1. Name', d.name], ['2. Business name', d.businessName || '—'],
+      ['3a. Federal tax classification', cls[d.classification]],
+      ['3b. Foreign partners, owners, or beneficiaries', yesNo(d.foreignPartners)],
+      ['4. Exempt payee code', d.exemptPayeeCode || '—'], ['4. FATCA exemption code', d.fatcaCode || '—'],
+      ['5. Address', street], ['6. City, state, ZIP', cityLine],
+      [d.tinType === 'ein' ? 'Part I. Employer identification number' : 'Part I. Social security number', formatTin(form, tins)],
+      ['Subject to backup withholding', d.backupWithholding ? 'Yes — item 2 of the certification is crossed out' : 'No'],
+    ];
+    const item2 = 'I am not subject to backup withholding because (a) I am exempt from backup withholding, or (b) I have not been notified by the Internal Revenue Service (IRS) that I am subject to backup withholding as a result of a failure to report all interest or dividends, or (c) the IRS has notified me that I am no longer subject to backup withholding; and';
+    oath = 'Under penalties of perjury, I certify that: 1. The number shown on this form is my correct taxpayer identification number (or I am waiting for a number to be issued to me); and 2. '
+      + (d.backupWithholding ? `<s>${item2}</s>` : item2)
+      + ' 3. I am a U.S. citizen or other U.S. person; and 4. The FATCA code(s) entered on this form (if any) indicating that I am exempt from FATCA reporting is correct.';
+  }
+
+  const employer = form.formType === 'w9' ? '' : `
+    <p style="margin-top:12px"><b>Employer:</b> Missouri Construction Service, St. Louis, MO &nbsp; <b>First date of employment:</b> ${taxFormsEmp.hireDate ? esc(fmtDate(taxFormsEmp.hireDate)) : '__________'}<br>
+    <b>Employer identification number (EIN):</b> ______________ ${form.formType === 'mo_w4' ? '&nbsp; <b>Missouri Tax ID:</b> ______________' : ''}</p>`;
+
+  return `<section class="tax-form" style="border:1px solid #d1d5db;border-radius:8px;padding:18px;margin-bottom:16px;font-size:12px;line-height:1.55">
+    <h3 style="font-size:14px;margin-bottom:10px">${esc(title)}</h3>
+    <table style="width:100%;border-collapse:collapse">${rows.map(([k, v]) =>
+      `<tr><td style="padding:4px 8px 4px 0;border-bottom:1px solid #e5e7eb;color:#4b5563;width:48%">${esc(k)}</td><td style="padding:4px 0;border-bottom:1px solid #e5e7eb;font-weight:600">${esc(v)}</td></tr>`).join('')}</table>
+    <p style="margin-top:12px">${oath}</p>
+    <p style="margin-top:12px"><b>Signature (typed, signed electronically):</b> <span style="font-size:17px;font-style:italic">${esc(form.signedName)}</span><br>
+    <b>Date:</b> ${esc(new Date(form.signedAt).toLocaleString('en-US'))} &nbsp; <b>IP address:</b> ${esc(form.signerIp || '—')}</p>
+    ${employer}
+  </section>`;
+}
+
+function renderTaxForms() {
+  $('forms-preview').innerHTML = taxForms.length
+    ? taxForms.map(f => taxFormHtml(f, fullTins)).join('')
+    : 'No signed forms.';
+}
+
+async function printTaxForms() {
+  if (!taxForms.length) return;
+  try {
+    const tins = fullTins || await fetchTins();
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    frame.srcdoc = `<!DOCTYPE html><meta charset="utf-8"><title>Tax forms</title>
+      <style>body{font-family:Helvetica,Arial,sans-serif;color:#000;margin:24px}.tax-form{break-after:page;border:0 !important;padding:0 !important}.tax-form:last-child{break-after:auto}</style>
+      ${taxForms.map(f => taxFormHtml(f, tins)).join('')}`;
+    frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); };
+    document.body.appendChild(frame);
+    setTimeout(() => frame.remove(), 120000);
+  } catch(e) { toast(e.message, 'error'); }
 }
 
 // ─── Payroll ──────────────────────────────────────────────────
@@ -1595,7 +1893,7 @@ function autoCalcDeductions() {
   if ($('payroll-emp-type').value!=='w2') { $('pe-net').value=gross.toFixed(2); return; }
   $('pe-ss').value       = (gross*0.062).toFixed(2);
   $('pe-medicare').value = (gross*0.0145).toFixed(2);
-  if (!$('pe-state').dataset.userSet) $('pe-state').value=(gross*0.0495).toFixed(2);
+  if (!$('pe-state').dataset.userSet) $('pe-state').value=(gross*0.047).toFixed(2);
   autoCalcNet();
 }
 
@@ -1706,7 +2004,7 @@ function printPayStub(id) {
       ['Medicare (1.45%)',       r.deductionMedicare],
       ['Federal Income Tax',     r.deductionFederal],
       ['Missouri State Tax',     r.deductionState],
-      [r.deductionOtherLabel || 'Other', r.deductionOther],
+      [esc(r.deductionOtherLabel || 'Other'), r.deductionOther],
     ];
     deds.forEach(([label, amt]) => {
       const a = Number(amt||0);
@@ -1851,7 +2149,7 @@ async function openDocsModal(empId) {
   $('docs-emp-id').value = empId;
   $('docs-modal-title').textContent = 'Documents — '+emp.firstName+' '+emp.lastName;
   $('doc-name').value=''; $('doc-type').value='other';
-  $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 20MB';
+  $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 10MB';
   $('docs-tbody').innerHTML='<tr><td colspan="4" style="padding:16px;text-align:center;color:var(--slate)">Loading...</td></tr>';
   openModal('docs-modal');
   await loadDocs(empId);
@@ -1893,7 +2191,7 @@ async function uploadEmployeeDoc() {
   const btn = $('doc-upload-btn');
   btn.textContent='Uploading...'; btn.disabled=true;
   try {
-    const fd=new FormData(); fd.append('file',file); fd.append('type','employee-docs');
+    const fd=new FormData(); fd.append('file',file); fd.append('type','employee-docs'); fd.append('employee_id',empId);
     const uploadRes=await fetch('/api/admin/upload',{method:'POST',body:fd});
     const uploaded=await uploadRes.json();
     if (!uploadRes.ok) throw new Error(uploaded.error);
@@ -1903,7 +2201,7 @@ async function uploadEmployeeDoc() {
     })});
     toast('Document uploaded!');
     $('doc-name').value=''; $('doc-type').value='other';
-    $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 20MB';
+    $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 10MB';
     await loadDocs(empId);
   } catch(e) { toast(e.message,'error'); }
   finally { btn.textContent='Upload Document'; btn.disabled=false; }

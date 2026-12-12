@@ -1,10 +1,106 @@
 import { prisma } from '../../lib/db.js'
 import { requireAdmin } from '../../lib/auth.js'
+import { piiReady, hashToken, newToken, decrypt, decryptText } from '../../lib/pii.js'
+
+const INVITE_DAYS = 14
+const NOT_SET_UP = 'Online paperwork isn’t set up yet (the database tables or encryption key are missing).'
+const tableMissing = err => err.code === 'P2021'
 
 export default async function handler(req, res) {
   if (!(await requireAdmin(req, res))) return
 
   const { id, section, employee_id } = req.query
+
+  // ── Online paperwork: invite links and signed tax forms ─────────────────────
+  if (section === 'onboarding' && req.method === 'GET') {
+    try {
+      const [invites, forms] = await Promise.all([
+        prisma.onboardingInvite.findMany({
+          select: { employeeId: true, expiresAt: true, completedAt: true },
+          orderBy: { id: 'asc' },
+        }),
+        prisma.taxForm.findMany({ select: { employeeId: true }, distinct: ['employeeId'] }),
+      ])
+      return res.json({ invites, withForms: forms.map(f => f.employeeId) })
+    } catch (err) {
+      if (tableMissing(err)) return res.json({ invites: [], withForms: [] })
+      throw err
+    }
+  }
+
+  if (section === 'invite' && req.method === 'POST') {
+    if (!piiReady()) return res.status(503).json({ error: NOT_SET_UP })
+    const body = req.body || {}
+
+    let employee = null
+    if (body.employee_id) {
+      employee = await prisma.employee.findUnique({ where: { id: parseInt(body.employee_id) } })
+      if (!employee) return res.status(404).json({ error: 'Employee not found' })
+    } else if (!body.first_name || !body.last_name) {
+      return res.status(400).json({ error: 'First and last name are required' })
+    }
+    const email = String((employee ? employee.email : body.email) || '').trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'A valid email address is required to send the link.' })
+    }
+
+    try {
+      await prisma.onboardingInvite.count() // fail before creating anyone if the table is missing
+    } catch (err) {
+      if (tableMissing(err)) return res.status(503).json({ error: NOT_SET_UP })
+      throw err
+    }
+
+    employee ??= await prisma.employee.create({
+      data: {
+        firstName:      body.first_name,
+        lastName:       body.last_name,
+        email,
+        position:       body.position || null,
+        employmentType: body.employment_type === '1099' ? '1099' : 'w2',
+        payType:        body.pay_type || 'hourly',
+        payRate:        parseFloat(body.pay_rate) || 0,
+        hireDate:       body.hire_date ? new Date(body.hire_date) : null,
+      },
+    })
+
+    const token = newToken()
+    const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000)
+    await prisma.$transaction([
+      prisma.onboardingInvite.deleteMany({ where: { employeeId: employee.id, completedAt: null } }),
+      prisma.onboardingInvite.create({ data: { employeeId: employee.id, tokenHash: hashToken(token), expiresAt } }),
+    ])
+    return res.status(201).json({ token, expiresAt, employee })
+  }
+
+  if (section === 'forms' && req.method === 'GET') {
+    if (!employee_id) return res.status(400).json({ error: 'employee_id required' })
+    const forms = await prisma.taxForm.findMany({
+      where: { employeeId: parseInt(employee_id) },
+      orderBy: [{ signedAt: 'desc' }, { id: 'asc' }],
+      select: { id: true, formType: true, taxYear: true, data: true, tinLast4: true, signedName: true, signedAt: true, signerIp: true },
+    })
+    return res.json({ forms })
+  }
+
+  // The full SSN or EIN, only when asked for (to show or print one form).
+  if (section === 'reveal' && req.method === 'POST') {
+    const formId = parseInt(req.body?.form_id)
+    const form = formId ? await prisma.taxForm.findUnique({ where: { id: formId } }) : null
+    if (!form) return res.status(404).json({ error: 'Not found' })
+    res.setHeader('Cache-Control', 'no-store')
+    return res.json({ tin: decryptText(form.tinEncrypted) })
+  }
+
+  if (section === 'file' && req.method === 'GET') {
+    const file = parseInt(id) ? await prisma.employeeFile.findUnique({ where: { id: parseInt(id) } }) : null
+    if (!file) return res.status(404).json({ error: 'Not found' })
+    res.setHeader('Content-Type', file.mimeType)
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Cache-Control', 'private, no-store')
+    return res.end(decrypt(file.content))
+  }
 
   // ── Employee Documents ──────────────────────────────────────────────────────
   if (section === 'docs') {
@@ -34,7 +130,11 @@ export default async function handler(req, res) {
 
     if (req.method === 'DELETE') {
       if (!id) return res.status(400).json({ error: 'id required' })
-      await prisma.employeeDocument.delete({ where: { id: parseInt(id) } })
+      const doc = await prisma.employeeDocument.delete({ where: { id: parseInt(id) } })
+      const stored = /section=file&id=(\d+)$/.exec(doc.fileUrl)
+      if (stored) {
+        await prisma.employeeFile.deleteMany({ where: { id: Number(stored[1]), employeeId: doc.employeeId } })
+      }
       return res.json({ success: true })
     }
 

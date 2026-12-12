@@ -33,6 +33,7 @@ const limit = (max, minutes, message) =>
 app.post('/api/admin/auth', limit(5, 15, 'Too many login attempts. Try again in 15 minutes.'))
 app.post(['/api/inquiries', '/api/quotes'], limit(10, 15, 'Too many submissions. Please try again later.'))
 app.post('/api/public', limit(5, 15, 'Too many submissions. Please try again later.'))
+app.post('/api/onboard', limit(40, 15, 'Too many attempts. Please try again in 15 minutes.'))
 app.use('/api', limit(300, 15, 'Too many requests. Please try again later.'))
 
 // ── API: api/<path>.js answers /api/<path> ───────────────────────────────────

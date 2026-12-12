@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex, nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<title>New Hire Paperwork — Missouri Construction Service</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f3f4f6;color:#111827;font-size:15px;line-height:1.5}
+  header{background:#0f1c2e;color:#fff;padding:20px 16px;text-align:center}
+  header h1{font-size:19px}
+  header p{color:#c9a84c;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:16px}
+  fieldset{border:0;min-width:0}
+  h2{font-size:17px;margin-bottom:4px}
+  h3{font-size:14px;margin:18px 0 6px}
+  .help{color:#6b7280;font-size:13px;margin-bottom:10px}
+  .help a{color:#1d4ed8}
+  label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=tel],input[type=email],input[type=number],select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff}
+  input[readonly]{background:#f9fafb;color:#6b7280}
+  input:focus,select:focus{outline:2px solid #c9a84c;border-color:#c9a84c}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .row3{display:grid;grid-template-columns:2fr 80px 2fr;gap:0 12px}
+  .row-addr{display:grid;grid-template-columns:2fr 70px 100px;gap:0 12px}
+  @media (max-width:480px){.row{grid-template-columns:1fr}.row3{grid-template-columns:1fr 60px}.row3>div:last-child{grid-column:1/-1}.row-addr{grid-template-columns:1fr 1fr}.row-addr>div:first-child{grid-column:1/-1}}
+  .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;margin:10px 0;cursor:pointer}
+  .check input{width:18px;height:18px;margin-top:2px;flex:none}
+  .secret{display:flex;gap:8px}
+  .secret button{flex:none;font:inherit;font-size:13px;padding:0 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}
+  .total{font-size:13px;font-weight:600;margin-top:8px}
+  .oath{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;font-size:13px;margin-top:12px}
+  .oath ol{margin:6px 0 0 18px}
+  .struck{text-decoration:line-through;color:#9ca3af}
+  .submit{width:100%;font:inherit;font-size:16px;font-weight:700;padding:14px;border:0;border-radius:10px;background:#c9a84c;color:#0f1c2e;cursor:pointer;margin-top:16px}
+  .submit:disabled{opacity:.6;cursor:default}
+  .error{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:12px;margin-top:12px;font-size:14px}
+  .center{text-align:center;padding:36px 18px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Missouri Construction Service</h1>
+  <p>New hire paperwork</p>
+</header>
+<main>
+  <noscript><div class="card center">Please turn on JavaScript to fill out your paperwork.</div></noscript>
+  <div class="card center" id="loading">Checking your link…</div>
+  <div class="card center" id="problem" hidden></div>
+  <div class="card center" id="done" hidden>
+    <h2>Thank you — your paperwork was sent.</h2>
+    <p class="help" id="done-note" style="margin-top:8px"></p>
+  </div>
+
+  <form id="form" hidden autocomplete="on">
+    <div class="card">
+      <h2 id="hello">Welcome</h2>
+      <p class="help">This takes about 5 minutes. Your tax ID number is encrypted and only used for payroll and tax reporting.</p>
+    </div>
+
+    <fieldset class="card">
+      <h2>About you</h2>
+      <p class="help">Use your legal name, as it appears on your Social Security card.</p>
+      <div class="row3">
+        <div><label for="firstName">First name</label><input type="text" id="firstName" name="firstName" autocomplete="given-name" maxlength="60" required></div>
+        <div><label for="middleInitial">M.I.</label><input type="text" id="middleInitial" name="middleInitial" autocomplete="additional-name" maxlength="1"></div>
+        <div><label for="lastName">Last name</label><input type="text" id="lastName" name="lastName" autocomplete="family-name" maxlength="60" required></div>
+      </div>
+      <div class="row">
+        <div><label for="phone">Phone</label><input type="tel" id="phone" name="phone" autocomplete="tel" maxlength="30" required></div>
+        <div><label for="email">Email</label><input type="email" id="email" readonly></div>
+      </div>
+      <div class="row">
+        <div><label for="address">Street address</label><input type="text" id="address" name="address" autocomplete="address-line1" maxlength="120" required></div>
+        <div><label for="apt">Apt / unit</label><input type="text" id="apt" name="apt" autocomplete="address-line2" maxlength="20"></div>
+      </div>
+      <div class="row-addr">
+        <div><label for="city">City</label><input type="text" id="city" name="city" autocomplete="address-level2" maxlength="60" required></div>
+        <div><label for="state">State</label><input type="text" id="state" name="state" autocomplete="address-level1" maxlength="2" value="MO" required></div>
+        <div><label for="zip">ZIP</label><input type="text" id="zip" name="zip" autocomplete="postal-code" inputmode="numeric" maxlength="10" required></div>
+      </div>
+      <fieldset id="ssn-block">
+        <label for="ssn">Social Security number</label>
+        <div class="secret">
+          <input type="password" id="ssn" name="ssn" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="123-45-6789" required>
+          <button type="button" data-show="ssn">Show</button>
+        </div>
+      </fieldset>
+      <h3>Emergency contact</h3>
+      <div class="row">
+        <div><label for="emergencyName">Name</label><input type="text" id="emergencyName" name="emergencyName" autocomplete="off" maxlength="80" required></div>
+        <div><label for="emergencyRelation">Relationship</label><input type="text" id="emergencyRelation" name="emergencyRelation" autocomplete="off" maxlength="40" placeholder="Spouse, parent…"></div>
+      </div>
+      <label for="emergencyPhone">Phone</label><input type="tel" id="emergencyPhone" name="emergencyPhone" autocomplete="off" maxlength="30" required>
+    </fieldset>
+
+    <!-- Federal W-4 (2026) -->
+    <fieldset class="card" data-for="w2">
+      <h2>Federal Form W-4 (2026)</h2>
+      <p class="help">Tells us how much federal income tax to take out of your pay. <a href="https://www.irs.gov/pub/irs-pdf/fw4.pdf" target="_blank" rel="noopener">Official form and instructions</a></p>
+
+      <fieldset id="w4-steps">
+        <h3>Step 1(c): Filing status</h3>
+        <label class="check"><input type="radio" name="filingStatus" value="single" required> Single or Married filing separately</label>
+        <label class="check"><input type="radio" name="filingStatus" value="married_jointly"> Married filing jointly or Qualifying surviving spouse</label>
+        <label class="check"><input type="radio" name="filingStatus" value="head_of_household"> Head of household (only if you’re unmarried and pay more than half the costs of keeping up a home for yourself and a qualifying individual)</label>
+
+        <h3>Step 2: Multiple jobs or spouse works</h3>
+        <label class="check"><input type="checkbox" name="multipleJobs"> There are only two jobs in total (yours, or yours and your spouse’s). Check this on both W-4s.</label>
+        <p class="help">For three or more jobs, or very different pay, use <a href="https://www.irs.gov/W4App" target="_blank" rel="noopener">irs.gov/W4App</a> and put the extra amount in 4(c).</p>
+
+        <h3>Step 3: Dependents and other credits</h3>
+        <p class="help">Only if your total income will be $200,000 or less ($400,000 or less if married filing jointly). If you have two jobs, fill in Steps 3 and 4 on just one W-4.</p>
+        <div class="row">
+          <div><label for="childrenUnder17">Children under 17 (× $2,200)</label><input type="number" id="childrenUnder17" name="childrenUnder17" min="0" max="30" step="1" inputmode="numeric" placeholder="0"></div>
+          <div><label for="otherDependents">Other dependents (× $500)</label><input type="number" id="otherDependents" name="otherDependents" min="0" max="30" step="1" inputmode="numeric" placeholder="0"></div>
+        </div>
+        <label for="otherCredits">Other tax credits ($)</label><input type="number" id="otherCredits" name="otherCredits" min="0" step="0.01" inputmode="decimal" placeholder="0">
+        <div class="total">Step 3 total: <span id="step3">$0</span></div>
+
+        <h3>Step 4: Other adjustments</h3>
+        <label for="otherIncome">4(a) Other income this year, not from jobs ($)</label><input type="number" id="otherIncome" name="otherIncome" min="0" step="0.01" inputmode="decimal" placeholder="0">
+        <label for="deductions">4(b) Deductions beyond the standard deduction ($)</label><input type="number" id="deductions" name="deductions" min="0" step="0.01" inputmode="decimal" placeholder="0">
+        <label for="extraWithholding">4(c) Extra amount to withhold each pay period ($)</label><input type="number" id="extraWithholding" name="extraWithholding" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      </fieldset>
+
+      <h3>Exempt from withholding</h3>
+      <label class="check"><input type="checkbox" name="exempt" id="exempt"> I claim exemption from withholding for 2026, and I certify that I meet both of the conditions for exemption for 2026: I had no federal income tax liability in 2025 and I expect to have none in 2026. I understand I will need to submit a new Form W-4 for 2027.</label>
+    </fieldset>
+
+    <!-- Missouri MO W-4 -->
+    <fieldset class="card" data-for="w2">
+      <h2>Missouri Form MO W-4</h2>
+      <p class="help">The same thing for Missouri state tax. <a href="https://dor.mo.gov/forms/MO%20W-4.pdf" target="_blank" rel="noopener">Official form</a></p>
+      <h3>1. Filing status</h3>
+      <label class="check"><input type="radio" name="moFilingStatus" value="single_mws_mfs" required> Single, or Married and spouse works, or Married filing separately</label>
+      <label class="check"><input type="radio" name="moFilingStatus" value="married_spouse_not_working"> Married (spouse does not work)</label>
+      <label class="check"><input type="radio" name="moFilingStatus" value="head_of_household"> Head of household</label>
+      <label for="moAdditional">2. Additional amount to withhold each pay period ($)</label><input type="number" id="moAdditional" name="moAdditional" min="0" step="0.01" inputmode="decimal" placeholder="0">
+      <label for="moReduced">3. Reduced withholding ($ per pay period)</label><input type="number" id="moReduced" name="moReduced" min="0" step="0.01" inputmode="decimal" placeholder="Leave blank">
+      <p class="help">Only if you want exactly this amount withheld instead of the standard calculation. Too low an amount can leave you owing tax.</p>
+      <h3>4. Exempt status</h3>
+      <label class="check"><input type="radio" name="moExempt" value="" checked> I am not claiming exempt.</label>
+      <label class="check"><input type="radio" name="moExempt" value="refund"> I am exempt because I had a right to a refund of all Missouri income tax withheld last year and expect to have no tax liability this year. A new MO W-4 must be completed annually if you wish to continue the exemption.</label>
+      <label class="check"><input type="radio" name="moExempt" value="scra"> I am exempt because I meet the conditions set forth under the Servicemember Civil Relief Act, as amended by the Military Spouses Residency Relief Act and have no Missouri tax liability.</label>
+      <label class="check"><input type="radio" name="moExempt" value="military"> I am exempt because my income is earned as a member of any active duty component of the Armed Forces of the United States and I am eligible for the military income deduction.</label>
+    </fieldset>
+
+    <!-- W-9 -->
+    <fieldset class="card" data-for="1099">
+      <h2>Form W-9</h2>
+      <p class="help">Your taxpayer ID, so we can report what we pay you. <a href="https://www.irs.gov/pub/irs-pdf/fw9.pdf" target="_blank" rel="noopener">Official form and instructions</a></p>
+      <label for="w9Name">1. Name (as shown on your tax return)</label><input type="text" id="w9Name" name="w9Name" maxlength="120" required>
+      <label for="businessName">2. Business name / disregarded entity name, if different</label><input type="text" id="businessName" name="businessName" autocomplete="organization" maxlength="120">
+
+      <h3>3a. Federal tax classification</h3>
+      <label class="check"><input type="radio" name="classification" value="individual" required> Individual / sole proprietor</label>
+      <label class="check"><input type="radio" name="classification" value="c_corp"> C corporation</label>
+      <label class="check"><input type="radio" name="classification" value="s_corp"> S corporation</label>
+      <label class="check"><input type="radio" name="classification" value="partnership"> Partnership</label>
+      <label class="check"><input type="radio" name="classification" value="trust"> Trust / estate</label>
+      <label class="check"><input type="radio" name="classification" value="llc"> LLC</label>
+      <label class="check"><input type="radio" name="classification" value="other"> Other</label>
+      <p class="help">A single-member LLC that is a disregarded entity should pick the classification of its owner (usually Individual).</p>
+      <div id="llc-block" hidden><label for="llcClass">LLC tax classification</label>
+        <select id="llcClass" name="llcClass" required disabled><option value="">Choose…</option><option value="C">C corporation</option><option value="S">S corporation</option><option value="P">Partnership</option></select></div>
+      <div id="other-block" hidden><label for="otherDescription">Describe “Other”</label><input type="text" id="otherDescription" name="otherDescription" maxlength="80" required disabled></div>
+      <div id="foreign-block" hidden><label class="check"><input type="checkbox" name="foreignPartners"> 3b. I am providing this form to a partnership, trust, or estate in which I have an ownership interest, and have foreign partners, owners, or beneficiaries.</label></div>
+
+      <h3>4. Exemptions (individuals leave blank)</h3>
+      <div class="row">
+        <div><label for="exemptPayeeCode">Exempt payee code</label><input type="text" id="exemptPayeeCode" name="exemptPayeeCode" maxlength="10"></div>
+        <div><label for="fatcaCode">FATCA exemption code</label><input type="text" id="fatcaCode" name="fatcaCode" maxlength="10"></div>
+      </div>
+      <p class="help">Lines 5 and 6 use the address you entered above.</p>
+
+      <h3>Part I: Taxpayer identification number</h3>
+      <label class="check"><input type="radio" name="tinType" value="ssn" checked> Social Security number</label>
+      <label class="check"><input type="radio" name="tinType" value="ein"> Employer identification number (EIN)</label>
+      <div class="secret">
+        <input type="password" id="tin" name="tin" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="9 digits" required aria-label="Taxpayer identification number">
+        <button type="button" data-show="tin">Show</button>
+      </div>
+      <label class="check"><input type="checkbox" name="backupWithholding" id="backupWithholding"> The IRS has notified me that I am currently subject to backup withholding (this crosses out item 2 below).</label>
+    </fieldset>
+
+    <div class="card">
+      <h2>Sign</h2>
+      <fieldset data-for="w2">
+        <div class="oath"><strong>W-4:</strong> Under penalties of perjury, I declare that this certificate, to the best of my knowledge and belief, is true, correct, and complete.</div>
+        <label class="check"><input type="checkbox" name="agreeW4" required> I sign my federal W-4.</label>
+        <div class="oath"><strong>MO W-4:</strong> Under penalties of perjury, I certify that the information provided on this form is true and accurate.</div>
+        <label class="check"><input type="checkbox" name="agreeMo" required> I sign my Missouri W-4.</label>
+      </fieldset>
+      <fieldset data-for="1099">
+        <div class="oath">Under penalties of perjury, I certify that:
+          <ol>
+            <li>The number shown on this form is my correct taxpayer identification number (or I am waiting for a number to be issued to me); and</li>
+            <li id="item2">I am not subject to backup withholding because (a) I am exempt from backup withholding, or (b) I have not been notified by the Internal Revenue Service (IRS) that I am subject to backup withholding as a result of a failure to report all interest or dividends, or (c) the IRS has notified me that I am no longer subject to backup withholding; and</li>
+            <li>I am a U.S. citizen or other U.S. person (defined in the form instructions); and</li>
+            <li>The FATCA code(s) entered on this form (if any) indicating that I am exempt from FATCA reporting is correct.</li>
+          </ol>
+        </div>
+        <label class="check"><input type="checkbox" name="agreeW9" required> I sign my W-9.</label>
+      </fieldset>
+      <label for="signedName">Type your full legal name as your signature</label><input type="text" id="signedName" name="signedName" autocomplete="off" maxlength="120" required>
+      <p class="help" style="margin-top:6px">Signed electronically on <span id="today"></span>.</p>
+      <div class="error" id="error" role="alert" hidden></div>
+      <button class="submit" type="submit" id="submit">Sign and send</button>
+    </div>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const form = $('form');
+const token = new URLSearchParams(location.hash.slice(1)).get('t') || '';
+
+async function post(body) {
+  const res = await fetch('/api/onboard', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, ...body }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || 'Something went wrong. Please try again.');
+  return json;
+}
+
+function showProblem(message) {
+  $('loading').hidden = true;
+  form.hidden = true;
+  $('problem').textContent = message;
+  $('problem').hidden = false;
+}
+
+// Hidden sections are also disabled, so the browser doesn't insist on their fields.
+function setSection(el, on) {
+  el.hidden = !on;
+  el.disabled = !on;
+}
+
+function refresh() {
+  const is1099 = form.dataset.type === '1099';
+  if (!is1099) $('w4-steps').disabled = $('exempt').checked;
+  $('w4-steps').hidden = $('exempt').checked;
+
+  const classification = form.elements.classification.value;
+  $('llc-block').hidden = classification !== 'llc';
+  $('llcClass').disabled = classification !== 'llc';
+  $('other-block').hidden = classification !== 'other';
+  $('otherDescription').disabled = classification !== 'other';
+  $('foreign-block').hidden = !(classification === 'partnership' || classification === 'trust' ||
+    (classification === 'llc' && $('llcClass').value === 'P'));
+  $('item2').classList.toggle('struck', $('backupWithholding').checked);
+
+  const total = (Number($('childrenUnder17').value) || 0) * 2200 +
+    (Number($('otherDependents').value) || 0) * 500 + (Number($('otherCredits').value) || 0);
+  $('step3').textContent = '$' + total.toLocaleString('en-US');
+}
+
+let w9NameTouched = false;
+form.addEventListener('input', e => {
+  if (e.target.id === 'w9Name') w9NameTouched = true;
+  if (!w9NameTouched && (e.target.id === 'firstName' || e.target.id === 'lastName')) {
+    $('w9Name').value = ($('firstName').value + ' ' + $('lastName').value).trim();
+  }
+  refresh();
+});
+form.addEventListener('change', refresh);
+
+for (const button of document.querySelectorAll('[data-show]')) {
+  button.addEventListener('click', () => {
+    const input = $(button.dataset.show);
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    button.textContent = show ? 'Hide' : 'Show';
+  });
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  $('error').hidden = true;
+  const body = { action: 'submit' };
+  for (const el of form.elements) {
+    if (!el.name || el.matches(':disabled')) continue;
+    if (el.type === 'checkbox') body[el.name] = el.checked;
+    else if (el.type !== 'radio' || el.checked) body[el.name] = el.value;
+  }
+  $('submit').disabled = true;
+  $('submit').textContent = 'Sending…';
+  try {
+    await post(body);
+    form.reset();
+    form.hidden = true;
+    $('done-note').textContent = form.dataset.type === '1099'
+      ? 'You can close this page.'
+      : 'Please bring your ID on your first day for Form I-9. You can close this page.';
+    $('done').hidden = false;
+    scrollTo(0, 0);
+  } catch (err) {
+    $('error').textContent = err.message;
+    $('error').hidden = false;
+  } finally {
+    $('submit').disabled = false;
+    $('submit').textContent = 'Sign and send';
+  }
+});
+
+(async () => {
+  if (!token) return showProblem('This page needs the private link from your invitation email.');
+  try {
+    const me = await post({ action: 'load' });
+    form.dataset.type = me.type;
+    for (const el of document.querySelectorAll('[data-for]')) setSection(el, el.dataset.for === me.type);
+    setSection($('ssn-block'), me.type === 'w2');
+    $('firstName').value = me.firstName || '';
+    $('lastName').value = me.lastName || '';
+    $('email').value = me.email || '';
+    $('phone').value = me.phone || '';
+    $('w9Name').value = ((me.firstName || '') + ' ' + (me.lastName || '')).trim();
+    $('hello').textContent = 'Welcome, ' + (me.firstName || 'there');
+    $('today').textContent = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    $('loading').hidden = true;
+    form.hidden = false;
+    refresh();
+  } catch (err) {
+    showProblem(err.message);
+  }
+})();
+</script>
+</body>
+</html>

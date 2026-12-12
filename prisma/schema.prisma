@@ -139,8 +139,58 @@ model Employee {
   updatedAt        DateTime          @updatedAt         @map("updated_at")
   payrollRecords   PayrollRecord[]
   documents        EmployeeDocument[]
+  invites          OnboardingInvite[]
+  taxForms         TaxForm[]
+  files            EmployeeFile[]
 
   @@map("employees")
+}
+
+// A one-time link emailed to a new hire. Only the hash of the link's token is stored.
+model OnboardingInvite {
+  id          Int       @id @default(autoincrement())
+  employeeId  Int       @map("employee_id")
+  tokenHash   String    @unique @map("token_hash")
+  expiresAt   DateTime  @map("expires_at")
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@map("onboarding_invites")
+}
+
+// A signed W-4, Missouri W-4 or W-9. data holds the answers without the SSN/EIN.
+model TaxForm {
+  id           Int      @id @default(autoincrement())
+  employeeId   Int      @map("employee_id")
+  formType     String   @map("form_type")
+  taxYear      Int      @map("tax_year")
+  data         Json
+  tinEncrypted String   @map("tin_encrypted")
+  tinLast4     String   @map("tin_last4")
+  signedName   String   @map("signed_name")
+  signedAt     DateTime @default(now()) @map("signed_at")
+  signerIp     String?  @map("signer_ip")
+  userAgent    String?  @map("user_agent")
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@map("tax_forms")
+}
+
+// An employee document, encrypted.
+model EmployeeFile {
+  id         Int      @id @default(autoincrement())
+  employeeId Int      @map("employee_id")
+  fileName   String   @map("file_name")
+  mimeType   String   @map("mime_type")
+  content    Bytes
+  createdAt  DateTime @default(now()) @map("created_at")
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@map("employee_files")
 }
 
 model PayrollRecord {

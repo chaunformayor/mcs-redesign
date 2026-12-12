@@ -38,7 +38,9 @@ Chaun — St. Louis-based real estate investor and contractor, 25+ years experie
 | `admin-login.html` | `/admin-login` | Login page |
 | `estimator.html` | `/estimator` | MCS Rehab Estimator (JWT protected, embedded in admin via iframe under Tools > Rehab Estimator). Tabbed internal cost estimator (Framing/Finishes/Flooring/Kitchen/Bathrooms/Exterior/Fees/Summary) with fully editable line items (name, qty, mat $/unit, labor hrs), add/delete rows, 10% material waste factor, $75/hr 2-person crew labor rate, and a "Generate Client-Facing Estimate" button that produces a Conservative/Full-Scope lump-sum client view (no line-item pricing) with print-to-PDF support. Auth guard pings `/api/admin/dashboard` on load and redirects to `/admin-login` on a 401 (same pattern as admin.html's `api()` helper) since it's a standalone static page outside the SPA shell.
 
-## API Endpoints (12 total — Hobby plan limit)
+| `onboard.html` | `/onboard#t=…` | Public new-hire paperwork from an emailed one-time link: personal info + W-4 and MO W-4 (W-2), or W-9 (1099). Year-specific amounts and wording live here and at the top of `api/onboard.js`; update both for the 2027 W-4. |
+
+## API Endpoints
 | File | Route | Purpose |
 |------|-------|---------|
 | `api/public.js` | `/api/public?type=blog\|post\|projects` | Public data (no auth) |
@@ -52,12 +54,14 @@ Chaun — St. Louis-based real estate investor and contractor, 25+ years experie
 | `api/admin/inquiries.js` | `/api/admin/inquiries?id=` | Inquiries list + status update |
 | `api/admin/quotes.js` | `/api/admin/quotes` | Quote requests list |
 | `api/admin/settings.js` | `/api/admin/settings` | Site settings GET/POST |
-| `api/admin/upload.js` | `/api/admin/upload` | Image upload to Vercel Blob |
+| `api/admin/upload.js` | `/api/admin/upload` | Image upload to Vercel Blob; employee documents go encrypted into the database instead (never Blob, whose links are public) |
+| `api/admin/employees.js` | `/api/admin/employees?section=` | HR: employees, `payroll`, `docs`, `file`, `invite`, `onboarding`, `forms`, `reveal` |
+| `api/onboard.js` | `/api/onboard` | Public new-hire paperwork (the invite token is the credential) |
 
-**Important:** The [id].js pattern is NOT used. All single-item operations use `?id=` query params on the parent file (e.g. `/api/admin/blog?id=5`). This keeps the function count at 12.
+**Important:** The [id].js pattern is NOT used. All single-item operations use `?id=` query params on the parent file (e.g. `/api/admin/blog?id=5`).
 
 ## Database (Neon Postgres)
-Tables: `inquiries`, `quote_requests`, `blog_posts`, `projects`, `project_images`, `testimonials`, `site_settings`
+Tables: `inquiries`, `quote_requests`, `blog_posts`, `projects`, `project_images`, `testimonials`, `site_settings`, and for HR `employees`, `payroll_records`, `employee_documents` (`seed-hr-tables.sql`), `onboarding_invites`, `tax_forms`, `employee_files` (`seed-onboarding-tables.sql`)
 
 Schema: `prisma/schema.prisma`
 Seed: `prisma/seed.js` (run once to insert default site settings)
@@ -71,6 +75,7 @@ DIRECT_URL            Neon direct connection (for migrations)
 ADMIN_JWT_SECRET      Long random string for signing JWT tokens (generated on the server; required)
 ADMIN_PASSWORD        Login password, used only until one is saved in Admin -> Settings (then stored hashed in site_settings). There is no default password.
 BLOB_READ_WRITE_TOKEN Vercel Blob store "mcsblob" (photos still live there)
+PII_ENCRYPTION_KEY    32 random bytes, base64. Encrypts SSNs, EINs and employee documents. Never change or lose it: that data can't be read without it.
 ```
 
 ## Key Decisions
