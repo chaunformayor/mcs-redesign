@@ -785,13 +785,14 @@
       <div id="pe-deductions-section">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--slate);margin-bottom:10px">Tax Deductions (Employee Share)</div>
         <div class="form-row">
-          <div class="form-group"><label>Social Security (6.2%)</label><input type="number" id="pe-ss" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
-          <div class="form-group"><label>Medicare (1.45%)</label><input type="number" id="pe-medicare" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+          <div class="form-group"><label>Social Security</label><input type="number" id="pe-ss" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
+          <div class="form-group"><label>Medicare</label><input type="number" id="pe-medicare" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>Federal Withholding</label><input type="number" id="pe-federal" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
-          <div class="form-group"><label>MO State (~4.7%)</label><input type="number" id="pe-state" step="0.01" min="0" placeholder="0.00" oninput="this.dataset.userSet='1';autoCalcNet()" /></div>
+          <div class="form-group"><label>Federal Withholding</label><input type="number" id="pe-federal" step="0.01" min="0" placeholder="0.00" oninput="this.dataset.userSet=this.value?'1':'';autoCalcNet()" /></div>
+          <div class="form-group"><label>Missouri Withholding</label><input type="number" id="pe-state" step="0.01" min="0" placeholder="0.00" oninput="this.dataset.userSet=this.value?'1':'';autoCalcNet()" /></div>
         </div>
+        <p id="pe-tax-note" style="font-size:12px;color:var(--slate);margin:-6px 0 14px"></p>
         <div class="form-row">
           <div class="form-group"><label>Other Deduction Label</label><input type="text" id="pe-other-label" placeholder="e.g. Health Insurance" /></div>
           <div class="form-group"><label>Other Deduction ($)</label><input type="number" id="pe-other" step="0.01" min="0" placeholder="0.00" oninput="autoCalcNet()" /></div>
@@ -799,7 +800,7 @@
       </div>
       <div class="form-group"><label>Net Pay ($)</label><input type="number" id="pe-net" step="0.01" min="0" placeholder="0.00" readonly style="background:var(--light);font-weight:700" /></div>
       <div class="form-row">
-        <div class="form-group"><label>Payment Date <span class="required">*</span></label><input type="date" id="pe-pay-date" /></div>
+        <div class="form-group"><label>Payment Date <span class="required">*</span></label><input type="date" id="pe-pay-date" onchange="autoCalcDeductions()" /></div>
         <div class="form-group"><label>Payment Method</label>
           <select id="pe-method" onchange="toggleCheckField()">
             <option value="check">Check</option>
@@ -1912,12 +1913,14 @@ async function openPayEntryModal() {
   const empType = $('payroll-emp-type').value;
   const emp     = allEmployees.find(e => e.id===parseInt(empId));
   ['pe-period-start','pe-period-end','pe-gross','pe-ss','pe-medicare','pe-federal','pe-state','pe-other','pe-other-label','pe-net','pe-notes','pe-check'].forEach(x=>$(x).value='');
-  delete $('pe-state').dataset.userSet;
+  delete $('pe-state').dataset.userSet; delete $('pe-federal').dataset.userSet;
   $('pe-hrs-reg').value='0'; $('pe-hrs-ot').value='0';
   $('pe-method').value='check';
   $('pe-pay-date').value=today();
   $('pe-deductions-section').style.display = empType==='1099'?'none':'';
   $('pe-hours-section').style.display = (empType==='w2'&&emp?.payType==='hourly')?'':'none';
+  $('pe-tax-note').textContent = '';
+  payTax = empType==='w2' ? await loadTaxSetup(emp) : null;
   try { await loadSchedule(); } catch(e) { toast(e.message,'error'); }
   fillPeriods();
   $('pe-check').value = paySchedule.nextCheck || '';
@@ -1973,6 +1976,110 @@ function applyPeriod() {
   $('pe-period-start').value = hired > p.start && hired <= p.end ? hired : p.start;
   $('pe-period-end').value = p.end;
   $('pe-pay-date').value = p.check;
+  if ($('pe-gross').value) autoCalcDeductions();
+}
+
+// ─── Tax withholding (W-2) ────────────────────────────────────
+// Federal: IRS Pub. 15-T, annual percentage method. Missouri: the Department of Revenue formula.
+// Both assume two-week paychecks. Add each year's figures when they're published; for a year
+// that isn't here, nothing is filled in and the form says so.
+const PAY_PERIODS = 26;
+// Federal rows are [wages over, tax at that point, rate]; "twoJobs" is for the W-4 Step 2 box.
+const TAX_TABLES = {
+  2026: {
+    federal: {
+      standard: {
+        married_jointly:   [[19300,0,.10],[44100,2480,.12],[120100,11600,.22],[230700,35932,.24],[422850,82048,.32],[531750,116896,.35],[788000,206583.50,.37]],
+        single:            [[7500,0,.10],[19900,1240,.12],[57900,5800,.22],[113200,17966,.24],[209275,41024,.32],[263725,58448,.35],[648100,192979.25,.37]],
+        head_of_household: [[15550,0,.10],[33250,1770,.12],[83000,7740,.22],[121250,16155,.24],[217300,39207,.32],[271750,56631,.35],[656150,191171,.37]],
+      },
+      twoJobs: {
+        married_jointly:   [[16100,0,.10],[28500,1240,.12],[66500,5800,.22],[121800,17966,.24],[217875,41024,.32],[272325,58448,.35],[400450,103291.75,.37]],
+        single:            [[8050,0,.10],[14250,620,.12],[33250,2900,.22],[60900,8983,.24],[108938,20512,.32],[136163,29224,.35],[328350,96489.63,.37]],
+        head_of_household: [[12075,0,.10],[20925,885,.12],[45800,3870,.22],[64925,8077.50,.24],[112950,19603.50,.32],[140175,28315.50,.35],[332375,95585.50,.37]],
+      },
+    },
+    missouri: { step: 1348, top: 263, deduction: { single_mws_mfs: 16100, married_spouse_not_working: 32200, head_of_household: 24150 } },
+  },
+  2027: {
+    federal: {
+      standard: {
+        married_jointly:   [[20300,0,.10],[45900,2560,.12],[124350,11974,.22],[238550,37098,.24],[436950,84714,.32],[549400,120698,.35],[813950,213290.50,.37]],
+        single:            [[8000,0,.10],[20800,1280,.12],[60025,5987,.22],[117125,18549,.24],[216325,42357,.32],[272550,60349,.35],[669375,199237.75,.37]],
+        head_of_household: [[16325,0,.10],[34575,1825,.12],[85975,7993,.22],[125425,16672,.24],[224625,40480,.32],[280875,58480,.35],[677675,197360,.37]],
+      },
+      twoJobs: {
+        married_jointly:   [[16600,0,.10],[29400,1280,.12],[68625,5987,.22],[125725,18549,.24],[224925,42357,.32],[281150,60349,.35],[413425,106645.25,.37]],
+        single:            [[8300,0,.10],[14700,640,.12],[34313,2993.50,.22],[62863,9274.50,.24],[112463,21178.50,.32],[140575,30174.50,.35],[338988,99618.88,.37]],
+        head_of_household: [[12463,0,.10],[21588,912.50,.12],[47288,3996.50,.22],[67013,8336,.24],[116613,20240,.32],[144738,29240,.35],[343138,98680,.37]],
+      },
+    },
+    missouri: { step: 1392, top: 273, deduction: { single_mws_mfs: 16600, married_spouse_not_working: 33200, head_of_household: 24925 } },
+  },
+};
+
+// w4 is the signed W-4's answers; with none, the IRS rule is single with no adjustments.
+function federalWithholding(gross, w4, year) {
+  const tables = TAX_TABLES[year].federal;
+  const f = w4 || {};
+  if (f.exempt) return 0;
+  const status = f.filingStatus || 'single';
+  const basic = f.multipleJobs ? 0 : status === 'married_jointly' ? 12900 : 8600;
+  const wages = Math.max(0, gross * PAY_PERIODS + (f.otherIncome || 0) - (f.deductions || 0) - basic);
+  const row = (f.multipleJobs ? tables.twoJobs : tables.standard)[status].filter(r => wages >= r[0]).pop();
+  const tax = row ? (row[1] + (wages - row[0]) * row[2]) / PAY_PERIODS : 0;
+  return Math.round((Math.max(0, tax - (f.step3Total || 0) / PAY_PERIODS) + (f.extraWithholding || 0)) * 100) / 100;
+}
+
+function missouriWithholding(gross, mo, year) {
+  const t = TAX_TABLES[year].missouri;
+  const f = mo || {};
+  if (f.exemptReason) return 0;
+  if (f.reducedWithholding != null) return f.reducedWithholding + (f.additionalWithholding || 0);
+  const taxable = Math.max(0, gross * PAY_PERIODS - t.deduction[f.filingStatus || 'single_mws_mfs']);
+  let tax = [.02, .025, .03, .035, .04, .045].reduce((sum, rate, i) =>
+    sum + Math.round(Math.min(Math.max(taxable - (i + 1) * t.step, 0), t.step) * rate), 0);
+  if (taxable > 7 * t.step) tax = t.top + (taxable - 7 * t.step) * .047;
+  return Math.round(tax / PAY_PERIODS) + (f.additionalWithholding || 0); // whole dollars, as Missouri asks
+}
+
+let payTax = null;
+
+// The newest signed W-4 and MO W-4 for this employee.
+async function loadTaxSetup(emp) {
+  try {
+    const d = await api('/api/admin/employees?section=forms&employee_id=' + emp.id);
+    const newest = type => (d.forms || []).find(f => f.formType === type);
+    return { name: emp.firstName, w4: newest('w4'), mo: newest('mo_w4') };
+  } catch(e) {
+    return { name: emp.firstName, failed: true };
+  }
+}
+
+function applyTaxes(gross) {
+  const payDate = $('pe-pay-date').value;
+  const year = Number(payDate.slice(0,4));
+  let note = '';
+  if (!payTax || payTax.failed) note = 'Couldn’t read their W-4, so enter federal and Missouri by hand.';
+  else if (!TAX_TABLES[year]) note = `Tax tables for ${year || 'that date'} aren’t loaded, so enter federal and Missouri by hand.`;
+  const { w4, mo, name } = payTax || {};
+  // An exemption claim ends on February 15 of the next year unless a new W-4 is signed.
+  const expired = w4?.data.exempt && payDate >= `${w4.taxYear + 1}-02-16`;
+  const federal = note ? '' : gross ? federalWithholding(gross, expired ? null : w4?.data, year).toFixed(2) : '';
+  const state = note ? '' : gross ? missouriWithholding(gross, mo?.data, year).toFixed(2) : '';
+  if (!$('pe-federal').dataset.userSet) $('pe-federal').value = federal;
+  if (!$('pe-state').dataset.userSet) $('pe-state').value = state;
+  if (!note) {
+    const missing = [!w4 && 'W-4', !mo && 'Missouri W-4'].filter(Boolean);
+    note = (missing.length
+      ? `No signed ${missing.join(' or ')} for ${name}, so it’s figured as single with no dependents.`
+      : `Federal and Missouri are figured from ${name}’s signed W-4s.`)
+      + (expired ? ' The exempt claim has expired.' : '')
+      + (w4?.data.exempt && !expired ? ' They claimed exempt from federal tax.' : '')
+      + (mo?.data.exemptReason ? ' They claimed exempt from Missouri tax.' : '')
+      + ` Uses ${year} tables for a two-week paycheck.`;
+  }
+  $('pe-tax-note').textContent = note;
 }
 
 async function openSchedule() {
@@ -2045,7 +2152,7 @@ function autoCalcDeductions() {
   if ($('payroll-emp-type').value!=='w2') { $('pe-net').value=gross.toFixed(2); return; }
   $('pe-ss').value       = (gross*0.062).toFixed(2);
   $('pe-medicare').value = (gross*0.0145).toFixed(2);
-  if (!$('pe-state').dataset.userSet) $('pe-state').value=(gross*0.047).toFixed(2);
+  applyTaxes(gross);
   autoCalcNet();
 }
 
@@ -2153,8 +2260,8 @@ function printPayStub(id) {
   let deductionRows = '', totalDeductions = 0;
   if (!is1099) {
     const deds = [
-      ['Social Security (6.2%)', r.deductionSs],
-      ['Medicare (1.45%)',       r.deductionMedicare],
+      ['Social Security',        r.deductionSs],
+      ['Medicare',               r.deductionMedicare],
       ['Federal Income Tax',     r.deductionFederal],
       ['Missouri State Tax',     r.deductionState],
       [esc(r.deductionOtherLabel || 'Other'), r.deductionOther],
@@ -2258,8 +2365,8 @@ function printPayStub(id) {
       <thead><tr><th>Description</th><th style="text-align:right">Current</th><th style="text-align:right">YTD ${stubYear}</th></tr></thead>
       <tbody>
       ${[
-        ['Social Security (6.2%)', r.deductionSs, ytd.ss],
-        ['Medicare (1.45%)',       r.deductionMedicare, ytd.medicare],
+        ['Social Security',        r.deductionSs, ytd.ss],
+        ['Medicare',               r.deductionMedicare, ytd.medicare],
         ['Federal Income Tax',     r.deductionFederal, ytd.federal],
         ['Missouri State Tax',     r.deductionState, ytd.state],
         [esc(r.deductionOtherLabel||'Other'), r.deductionOther, ytd.other],

@@ -79,6 +79,7 @@ PII_ENCRYPTION_KEY    32 random bytes, base64. Encrypts SSNs, EINs and employee 
 ```
 
 ## Key Decisions
+- **Payroll withholding is computed in `admin.html`** (`TAX_TABLES`): federal from IRS Pub. 15-T and Missouri from the DOR formula, using each employee's signed W-4s, two-week pay only. Has 2026 and 2027; add the next year from the new publications (no table = fields left blank).
 - **No [id].js files** — consolidated into parent files with `?id=` to stay under the 12-function Hobby plan limit
 - **Prisma `token` passed explicitly** to `put()` in upload.js to avoid "access denied" errors
 - **Blog posts default to "draft"** — must change to "Published" in admin for them to appear on /blog
