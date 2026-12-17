@@ -1975,10 +1975,8 @@ function fillPeriods() {
 }
 
 function applyPeriod() {
-  const emp = allEmployees.find(e => e.id === parseInt($('payroll-emp-id').value));
   const p = payPeriod(Number($('pe-period').value));
-  const hired = (emp?.hireDate || '').slice(0,10);
-  $('pe-period-start').value = hired > p.start && hired <= p.end ? hired : p.start;
+  $('pe-period-start').value = p.start;
   $('pe-period-end').value = p.end;
   $('pe-pay-date').value = p.check;
   if ($('pe-gross').value) autoCalcDeductions();
