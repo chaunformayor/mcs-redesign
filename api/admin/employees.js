@@ -102,6 +102,38 @@ export default async function handler(req, res) {
     return res.end(decrypt(file.content))
   }
 
+  // ── Pay schedule: two-week periods and check numbers ────────────────────────
+  if (section === 'schedule') {
+    if (req.method === 'GET') {
+      const [rows, checks] = await Promise.all([
+        prisma.siteSetting.findMany({ where: { settingKey: { in: ['pay_period_anchor', 'first_check_number'] } } }),
+        prisma.payrollRecord.findMany({ where: { checkNumber: { not: null } }, select: { checkNumber: true } }),
+      ])
+      const saved = Object.fromEntries(rows.map(r => [r.settingKey, r.settingValue]))
+      const first = saved.first_check_number || ''
+      const used = checks.map(c => Number(c.checkNumber))
+      const next = used.length ? Math.max(Number(first) || 0, Math.max(...used) + 1) : Number(first)
+      return res.json({
+        anchor:     saved.pay_period_anchor || '',
+        firstCheck: first,
+        nextCheck:  next ? String(next).padStart(first.length, '0') : '',
+      })
+    }
+
+    if (req.method === 'POST') {
+      const anchor = String(req.body?.anchor || '')
+      const firstCheck = String(req.body?.firstCheck || '').trim()
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return res.status(400).json({ error: 'Choose the first day of a pay period.' })
+      if (!/^\d{1,15}$/.test(firstCheck)) return res.status(400).json({ error: 'The check number must be digits only.' })
+      for (const [settingKey, settingValue] of [['pay_period_anchor', anchor], ['first_check_number', firstCheck]]) {
+        await prisma.siteSetting.upsert({ where: { settingKey }, update: { settingValue }, create: { settingKey, settingValue } })
+      }
+      return res.json({ success: true })
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' })
+  }
+
   // ── Employee Documents ──────────────────────────────────────────────────────
   if (section === 'docs') {
     if (req.method === 'GET') {
@@ -159,15 +191,24 @@ export default async function handler(req, res) {
         hours_regular, hours_overtime,
         gross_pay, deduction_ss, deduction_medicare, deduction_federal,
         deduction_state, deduction_other, deduction_other_label,
-        net_pay, payment_date, payment_method, notes,
+        net_pay, payment_date, payment_method, notes, check_number,
       } = req.body
 
       if (!empId || !gross_pay || !payment_date) {
         return res.status(400).json({ error: 'employee_id, gross_pay, and payment_date are required' })
       }
+      const byCheck = (payment_method || 'check') === 'check'
+      const checkNumber = byCheck ? String(check_number || '').trim() || null : null
+      if (checkNumber && !/^\d{1,15}$/.test(checkNumber)) {
+        return res.status(400).json({ error: 'The check number must be digits only.' })
+      }
+      if (checkNumber && await prisma.payrollRecord.findUnique({ where: { checkNumber }, select: { id: true } })) {
+        return res.status(409).json({ error: `Check number ${checkNumber} is already on another pay entry.` })
+      }
 
       const record = await prisma.payrollRecord.create({
         data: {
+          checkNumber,
           employeeId:         parseInt(empId),
           periodStart:        period_start  ? new Date(period_start)  : null,
           periodEnd:          period_end    ? new Date(period_end)    : null,

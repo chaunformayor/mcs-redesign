@@ -210,6 +210,7 @@ model PayrollRecord {
   netPay              Decimal   @map("net_pay")            @db.Decimal(10, 2)
   paymentDate         DateTime  @map("payment_date")       @db.Date
   paymentMethod       String    @default("check")          @map("payment_method")
+  checkNumber         String?   @unique                    @map("check_number")
   notes               String?   @db.Text
   createdAt           DateTime  @default(now())            @map("created_at")
   employee            Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)

@@ -377,7 +377,10 @@
           <button class="tab-pill" onclick="filterHR('terminated',this)">Terminated</button>
           <button class="tab-pill" onclick="filterHR('all',this)">All</button>
         </div>
-        <button class="btn btn-primary" onclick="openInvite()">✉️ Invite new hire by email</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost" onclick="openSchedule()">📅 Pay periods</button>
+          <button class="btn btn-primary" onclick="openInvite()">✉️ Invite new hire by email</button>
+        </div>
       </div>
       <div class="card">
         <div class="tbl-wrap">
@@ -727,6 +730,38 @@
   </div>
 </div>
 
+<!-- PAY SCHEDULE MODAL -->
+<div class="modal-overlay" id="schedule-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Pay Periods</h2>
+      <button class="modal-close" onclick="closeModal('schedule-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--slate);margin-bottom:14px">Payroll is every two weeks. Checks are printed the Thursday after each period ends.</p>
+      <div class="form-row">
+        <div class="form-group"><label>First day of a pay period</label><input type="date" id="sch-anchor" /></div>
+        <div class="form-group"><label>First check number</label><input type="text" id="sch-check" inputmode="numeric" /></div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="saveSchedule()">Save schedule</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px">
+        <strong style="font-size:14px">Calendar</strong>
+        <select id="sch-year" onchange="renderSchedule()" style="width:auto"></select>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Pay period</th><th>Checks printed (Thursday)</th></tr></thead>
+          <tbody id="sch-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="printSchedule()">🖨️ Print calendar</button>
+      <button class="btn btn-ghost" onclick="closeModal('schedule-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- PAY ENTRY MODAL -->
 <div class="modal-overlay" id="pay-entry-modal">
   <div class="modal">
@@ -735,6 +770,7 @@
       <button class="modal-close" onclick="closeModal('pay-entry-modal')">✕</button>
     </div>
     <div class="modal-body">
+      <div class="form-group" id="pe-period-group"><label>Pay Period</label><select id="pe-period" onchange="applyPeriod()"></select></div>
       <div class="form-row">
         <div class="form-group"><label>Period Start</label><input type="date" id="pe-period-start" /></div>
         <div class="form-group"><label>Period End</label><input type="date" id="pe-period-end" /></div>
@@ -765,7 +801,7 @@
       <div class="form-row">
         <div class="form-group"><label>Payment Date <span class="required">*</span></label><input type="date" id="pe-pay-date" /></div>
         <div class="form-group"><label>Payment Method</label>
-          <select id="pe-method">
+          <select id="pe-method" onchange="toggleCheckField()">
             <option value="check">Check</option>
             <option value="direct_deposit">Direct Deposit</option>
             <option value="cash">Cash</option>
@@ -773,6 +809,7 @@
           </select>
         </div>
       </div>
+      <div class="form-group" id="pe-check-group"><label>Check Number</label><input type="text" id="pe-check" inputmode="numeric" /></div>
       <div class="form-group"><label>Notes</label><textarea id="pe-notes" style="min-height:60px" placeholder="Any notes..."></textarea></div>
     </div>
     <div class="modal-footer">
@@ -1779,15 +1816,20 @@ async function printTaxForms() {
   if (!taxForms.length) return;
   try {
     const tins = fullTins || await fetchTins();
-    const frame = document.createElement('iframe');
-    frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
-    frame.srcdoc = `<!DOCTYPE html><meta charset="utf-8"><title>Tax forms</title>
+    printDocument(`<!DOCTYPE html><meta charset="utf-8"><title>Tax forms</title>
       <style>body{font-family:Helvetica,Arial,sans-serif;color:#000;margin:24px}.tax-form{break-after:page;border:0 !important;padding:0 !important}.tax-form:last-child{break-after:auto}</style>
-      ${taxForms.map(f => taxFormHtml(f, tins)).join('')}`;
-    frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); };
-    document.body.appendChild(frame);
-    setTimeout(() => frame.remove(), 120000);
+      ${taxForms.map(f => taxFormHtml(f, tins)).join('')}`);
   } catch(e) { toast(e.message, 'error'); }
+}
+
+// Prints a page from a hidden frame, so no pop-up is needed.
+function printDocument(html) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
+  frame.srcdoc = html;
+  frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); };
+  document.body.appendChild(frame);
+  setTimeout(() => frame.remove(), 120000);
 }
 
 // ─── Payroll ──────────────────────────────────────────────────
@@ -1803,11 +1845,11 @@ async function openPayrollModal(empId) {
   $('payroll-emp-info').textContent = emp.employmentType==='w2'
     ? 'W-2 · '+(emp.payType==='hourly'?'$'+Number(emp.payRate).toFixed(2)+'/hr':'$'+Number(emp.payRate).toLocaleString()+'/yr salary')
     : '1099 Contractor';
-  $('payroll-tbody').innerHTML = '<tr><td colspan="12" style="padding:20px;text-align:center;color:var(--slate)">Loading...</td></tr>';
+  $('payroll-tbody').innerHTML = '<tr><td colspan="13" style="padding:20px;text-align:center;color:var(--slate)">Loading...</td></tr>';
   const is1099 = emp.employmentType==='1099';
   $('payroll-thead').innerHTML = is1099
-    ? '<tr><th>Period</th><th>Amount Paid</th><th>Payment Date</th><th>Method</th><th>Notes</th><th></th></tr>'
-    : '<tr><th>Period</th><th>Hrs</th><th>Gross</th><th>SS</th><th>Medicare</th><th>Federal</th><th>MO State</th><th>Other</th><th>Net Pay</th><th>Paid</th><th>Method</th><th></th></tr>';
+    ? '<tr><th>Period</th><th>Amount Paid</th><th>Payment Date</th><th>Method</th><th>Check #</th><th>Notes</th><th></th></tr>'
+    : '<tr><th>Period</th><th>Hrs</th><th>Gross</th><th>SS</th><th>Medicare</th><th>Federal</th><th>MO State</th><th>Other</th><th>Net Pay</th><th>Paid</th><th>Method</th><th>Check #</th><th></th></tr>';
   openModal('payroll-modal');
   await loadPayrollRecords(empId);
 }
@@ -1830,12 +1872,13 @@ function renderPayroll() {
         <td class="td-bold">${fmt$(r.grossPay)}</td>
         <td class="td-muted">${fmtDate(r.paymentDate)}</td>
         <td class="td-muted">${esc(r.paymentMethod)}</td>
+        <td class="td-muted">${esc(r.checkNumber||'—')}</td>
         <td class="td-muted" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.notes||'')}</td>
         <td class="td-actions">
           <button class="btn btn-ghost btn-sm" onclick="printPayStub(${r.id})" title="Print pay stub">🖨️ Stub</button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="deletePayroll(${r.id})">🗑️</button>
         </td>
-      </tr>`).join('') : '<tr><td colspan="6" class="empty">No payments recorded yet.</td></tr>';
+      </tr>`).join('') : '<tr><td colspan="7" class="empty">No payments recorded yet.</td></tr>';
   } else {
     $('payroll-tbody').innerHTML = payrollRecords.length ? payrollRecords.map(r => `
       <tr>
@@ -1850,11 +1893,12 @@ function renderPayroll() {
         <td class="td-bold">${fmt$(r.netPay)}</td>
         <td class="td-muted">${fmtDate(r.paymentDate)}</td>
         <td class="td-muted">${esc(r.paymentMethod)}</td>
+        <td class="td-muted">${esc(r.checkNumber||'—')}</td>
         <td class="td-actions">
           <button class="btn btn-ghost btn-sm" onclick="printPayStub(${r.id})" title="Print pay stub">🖨️ Stub</button>
           <button class="btn btn-ghost btn-sm btn-icon" onclick="deletePayroll(${r.id})">🗑️</button>
         </td>
-      </tr>`).join('') : '<tr><td colspan="12" class="empty">No payroll records yet.</td></tr>';
+      </tr>`).join('') : '<tr><td colspan="13" class="empty">No payroll records yet.</td></tr>';
   }
   if (payrollRecords.length) {
     const totalGross = payrollRecords.reduce((s,r)=>s+Number(r.grossPay||0),0);
@@ -1863,18 +1907,126 @@ function renderPayroll() {
   } else { $('payroll-summary').textContent = ''; }
 }
 
-function openPayEntryModal() {
+async function openPayEntryModal() {
   const empId   = $('payroll-emp-id').value;
   const empType = $('payroll-emp-type').value;
   const emp     = allEmployees.find(e => e.id===parseInt(empId));
-  ['pe-period-start','pe-period-end','pe-gross','pe-ss','pe-medicare','pe-federal','pe-state','pe-other','pe-other-label','pe-net','pe-notes'].forEach(x=>$(x).value='');
+  ['pe-period-start','pe-period-end','pe-gross','pe-ss','pe-medicare','pe-federal','pe-state','pe-other','pe-other-label','pe-net','pe-notes','pe-check'].forEach(x=>$(x).value='');
   delete $('pe-state').dataset.userSet;
   $('pe-hrs-reg').value='0'; $('pe-hrs-ot').value='0';
   $('pe-method').value='check';
-  $('pe-pay-date').value=new Date().toISOString().split('T')[0];
+  $('pe-pay-date').value=today();
   $('pe-deductions-section').style.display = empType==='1099'?'none':'';
   $('pe-hours-section').style.display = (empType==='w2'&&emp?.payType==='hourly')?'':'none';
+  try { await loadSchedule(); } catch(e) { toast(e.message,'error'); }
+  fillPeriods();
+  $('pe-check').value = paySchedule.nextCheck || '';
+  toggleCheckField();
   openModal('pay-entry-modal');
+}
+
+function toggleCheckField() {
+  $('pe-check-group').style.display = $('pe-method').value === 'check' ? '' : 'none';
+}
+
+// ─── Pay schedule ─────────────────────────────────────────────
+const DAY_MS = 86400000;
+let paySchedule = { anchor:'', firstCheck:'', nextCheck:'' };
+const utcDay = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d); };
+const isoDay = t => new Date(t).toISOString().slice(0,10);
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
+const periodIndex = day => Math.floor((utcDay(day) - utcDay(paySchedule.anchor)) / (14*DAY_MS));
+
+// Two-week periods counted from the saved first day; checks print the Thursday after a period ends.
+function payPeriod(k) {
+  const start = utcDay(paySchedule.anchor) + k*14*DAY_MS;
+  const end = start + 13*DAY_MS;
+  let check = end + DAY_MS;
+  while (new Date(check).getUTCDay() !== 4) check += DAY_MS;
+  return { start: isoDay(start), end: isoDay(end), check: isoDay(check) };
+}
+
+async function loadSchedule() {
+  paySchedule = await api('/api/admin/employees?section=schedule');
+}
+
+function fillPeriods() {
+  $('pe-period-group').style.display = paySchedule.anchor ? '' : 'none';
+  if (!paySchedule.anchor) return;
+  const now = periodIndex(today());
+  let options = '';
+  for (let k = now + 1; k >= now - 6; k--) {
+    const p = payPeriod(k);
+    options += `<option value="${k}">${fmtDate(p.start)} – ${fmtDate(p.end)} · check ${fmtDate(p.check)}</option>`;
+  }
+  $('pe-period').innerHTML = options;
+  // Start on the last period that has ended, or the current one if that's already entered.
+  const entered = payrollRecords.some(r => (r.periodEnd || '').slice(0,10) === payPeriod(now - 1).end);
+  $('pe-period').value = entered ? now : now - 1;
+  applyPeriod();
+}
+
+function applyPeriod() {
+  const emp = allEmployees.find(e => e.id === parseInt($('payroll-emp-id').value));
+  const p = payPeriod(Number($('pe-period').value));
+  const hired = (emp?.hireDate || '').slice(0,10);
+  $('pe-period-start').value = hired > p.start && hired <= p.end ? hired : p.start;
+  $('pe-period-end').value = p.end;
+  $('pe-pay-date').value = p.check;
+}
+
+async function openSchedule() {
+  const year = Number(today().slice(0,4));
+  $('sch-year').innerHTML = [year-1, year, year+1, year+2].map(y => `<option>${y}</option>`).join('');
+  $('sch-year').value = year;
+  try { await loadSchedule(); } catch(e) { toast(e.message,'error'); return; }
+  $('sch-anchor').value = paySchedule.anchor;
+  $('sch-check').value = paySchedule.firstCheck;
+  renderSchedule();
+  openModal('schedule-modal');
+}
+
+function schedulePeriods(year) {
+  const rows = [];
+  for (let k = periodIndex(`${year-1}-12-01`); ; k++) {
+    const p = payPeriod(k);
+    const checkYear = Number(p.check.slice(0,4));
+    if (checkYear > year) return rows;
+    if (checkYear === year) rows.push(p);
+  }
+}
+
+function renderSchedule() {
+  if (!paySchedule.anchor) {
+    $('sch-tbody').innerHTML = '<tr><td colspan="2" class="td-muted">Save the first day of a pay period to see the calendar.</td></tr>';
+    return;
+  }
+  const now = today();
+  $('sch-tbody').innerHTML = schedulePeriods(Number($('sch-year').value)).map(p => {
+    const current = now >= p.start && now <= p.end;
+    return `<tr${current ? ' style="background:#fff7ed"' : ''}><td class="${current ? 'td-bold' : 'td-muted'}">${fmtDate(p.start)} – ${fmtDate(p.end)}${current ? ' (current)' : ''}</td><td>${fmtDate(p.check)}</td></tr>`;
+  }).join('');
+}
+
+async function saveSchedule() {
+  try {
+    await api('/api/admin/employees?section=schedule', {method:'POST', body:JSON.stringify({anchor:$('sch-anchor').value, firstCheck:$('sch-check').value.trim()})});
+    await loadSchedule();
+    renderSchedule();
+    toast('Pay schedule saved.');
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function printSchedule() {
+  if (!paySchedule.anchor) return;
+  const year = Number($('sch-year').value);
+  const rows = schedulePeriods(year);
+  printDocument(`<!DOCTYPE html><meta charset="utf-8"><title>Pay periods ${year}</title>
+    <style>body{font-family:Helvetica,Arial,sans-serif;color:#000;margin:24px;font-size:13px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ccc;text-align:left;padding:5px 8px}</style>
+    <h2>Missouri Construction Service — Pay Periods ${year}</h2>
+    <p>${rows.length} pay dates. Payroll is every two weeks; checks are printed the Thursday after each period ends.</p>
+    <table><tr><th>#</th><th>Pay period</th><th>Checks printed</th></tr>
+    ${rows.map((p, i) => `<tr><td>${i+1}</td><td>${fmtDate(p.start)} – ${fmtDate(p.end)}</td><td>${fmtDate(p.check)}</td></tr>`).join('')}</table>`);
 }
 
 function autoCalcPayroll() {
@@ -1927,6 +2079,7 @@ async function savePayEntry() {
     net_pay:        parseFloat($('pe-net').value)||gross,
     payment_date:   payDate,
     payment_method: $('pe-method').value,
+    check_number:   $('pe-method').value === 'check' ? $('pe-check').value.trim() : null,
     notes:          $('pe-notes').value.trim(),
   };
   try {
@@ -2064,7 +2217,7 @@ function printPayStub(id) {
     <div>
       <div class="stub-title">PAY STUB</div>
       <div class="stub-date">Payment Date: ${fmtDate(r.paymentDate)}</div>
-      <div class="stub-date">Method: ${methodLabel}</div>
+      <div class="stub-date">Method: ${methodLabel}${r.checkNumber ? ' No. ' + esc(r.checkNumber) : ''}</div>
     </div>
   </div>
 

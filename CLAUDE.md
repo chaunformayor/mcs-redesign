@@ -55,13 +55,13 @@ Chaun — St. Louis-based real estate investor and contractor, 25+ years experie
 | `api/admin/quotes.js` | `/api/admin/quotes` | Quote requests list |
 | `api/admin/settings.js` | `/api/admin/settings` | Site settings GET/POST |
 | `api/admin/upload.js` | `/api/admin/upload` | Image upload to Vercel Blob; employee documents go encrypted into the database instead (never Blob, whose links are public) |
-| `api/admin/employees.js` | `/api/admin/employees?section=` | HR: employees, `payroll`, `docs`, `file`, `invite`, `onboarding`, `forms`, `reveal` |
+| `api/admin/employees.js` | `/api/admin/employees?section=` | HR: employees, `payroll`, `docs`, `file`, `invite`, `onboarding`, `forms`, `reveal`, `schedule` (two-week pay periods, checks printed the Thursday after a period ends; check numbers) |
 | `api/onboard.js` | `/api/onboard` | Public new-hire paperwork (the invite token is the credential) |
 
 **Important:** The [id].js pattern is NOT used. All single-item operations use `?id=` query params on the parent file (e.g. `/api/admin/blog?id=5`).
 
 ## Database (Neon Postgres)
-Tables: `inquiries`, `quote_requests`, `blog_posts`, `projects`, `project_images`, `testimonials`, `site_settings`, and for HR `employees`, `payroll_records`, `employee_documents` (`seed-hr-tables.sql`), `onboarding_invites`, `tax_forms`, `employee_files` (`seed-onboarding-tables.sql`)
+Tables: `inquiries`, `quote_requests`, `blog_posts`, `projects`, `project_images`, `testimonials`, `site_settings`, and for HR `employees`, `payroll_records`, `employee_documents` (`seed-hr-tables.sql`), `onboarding_invites`, `tax_forms`, `employee_files` (`seed-onboarding-tables.sql`). `payroll_records.check_number` comes from `seed-check-numbers.sql`.
 
 Schema: `prisma/schema.prisma`
 Seed: `prisma/seed.js` (run once to insert default site settings)
