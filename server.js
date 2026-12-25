@@ -8,7 +8,7 @@
 // Vercel ignores this file.
 import express from 'express'
 import rateLimit from 'express-rate-limit'
-import { existsSync, statSync, readdirSync } from 'node:fs'
+import { existsSync, statSync, readdirSync, readFileSync } from 'node:fs'
 import { join, dirname, extname, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -20,6 +20,12 @@ const PORT = Number(process.env.PORT) || 3000
 if (process.env.DATABASE_URL?.includes('connection_limit=1')) {
   process.env.DATABASE_URL = process.env.DATABASE_URL.replace('connection_limit=1', 'connection_limit=5')
 }
+
+// The staging copy runs with STAGING=1: every page gets a small badge and a "STAGING" tab title,
+// so nobody mistakes it for the live site.
+const STAGING = process.env.STAGING === '1'
+const STAGING_BADGE = '<div style="position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;background:#c2410c;color:#fff;font:700 11px system-ui,sans-serif;padding:4px 9px;border-radius:6px">STAGING · test copy, made-up data</div>'
+const stagingPage = file => readFileSync(file, 'utf8').replace('<title>', '<title>STAGING · ').replace('</body>', STAGING_BADGE + '</body>')
 
 const app = express()
 app.disable('x-powered-by')
@@ -98,8 +104,10 @@ app.get('*', (req, res, next) => {
   for (const c of candidates) {
     const file = publicFile(c)
     if (file) {
-      if (extname(file) === '.html') res.set('Cache-Control', 'no-cache')
-      else if (c.startsWith('/portfolio-photos/')) res.set('Cache-Control', 'public, max-age=604800')
+      if (extname(file) === '.html') {
+        res.set('Cache-Control', 'no-cache')
+        if (STAGING) return res.type('html').send(stagingPage(file))
+      } else if (c.startsWith('/portfolio-photos/')) res.set('Cache-Control', 'public, max-age=604800')
       return res.sendFile(file)
     }
   }

@@ -12,8 +12,15 @@ Chaun — St. Louis-based real estate investor and contractor, 25+ years experie
 - **Domain:** missouriconstructionservice.com
 - **GitHub:** github.com/chaunformayor/mcs-redesign
 - **Deployed on (since 2026-11-26):** the Oracle "web" server, as the Docker container `mcs`. Every push to `main` is live about 1–2 minutes later (the server checks GitHub every 2 minutes, rebuilds, health-checks `/healthz`, and rolls back on failure). Server setup, settings and backups are documented in the private `oracle-servers` repo (`web/`).
-- **Before that:** Vercel (team: chauns-projects, project `mcs-redesign`). It's kept as a fallback for about 2 weeks, and Vercel still builds `main` there, but the domain no longer points to it.
+- **Before that:** Vercel (team: chauns-projects, project `mcs-redesign`). The domain no longer points to it, its builds had been failing since the API grew past 12 functions, and `vercel.json` now turns its Git builds off.
 - **Local path:** `C:\Users\demet\mcs-redesign\`
+
+## Workflow: test on staging first, then go live
+- `main` is the live site. Every push to it is live in 1–2 minutes, so don't push untested work there.
+- `staging` is a separate copy of the site at **https://staging.missouriconstructionservice.com** (until its DNS exists: https://mcs-staging.163-192-102-55.sslip.io). It runs the `staging` branch in the container `mcs-staging` with its own database (`mcs-staging-db`), its own admin login and encryption key, made-up HR data, and a copy of the public site content (blog, projects, testimonials). It has no email (Brevo), no Blob photo storage and no live data. Every page shows an orange STAGING badge.
+- To change the site: work on the `staging` branch in its own checkout (`git worktree add ../mcs-staging staging`, so the shared main checkout isn't disturbed), push it, wait about 2 minutes, and test at the staging address. Only after the owner has seen it and says to go live: update `staging` from `main`, then `git push origin staging:main`.
+- Database changes (a new SQL file): run it on staging first with `web/host/mcs-run-sql.sh staging <file.sql>` (oracle-servers repo), test, then run it on live (`live`) just before merging to `main`.
+- Staging's deploy takes the same path as live: the server checks GitHub every 2 minutes, rebuilds, health-checks and rolls back on failure.
 
 ## Stack
 - **Frontend:** Plain HTML/CSS/JS — no framework
@@ -79,6 +86,7 @@ ADMIN_PASSWORD        Login password, used only until one is saved in Admin -> S
 BLOB_READ_WRITE_TOKEN Vercel Blob store "mcsblob" (photos still live there)
 BREVO_API_KEY         Brevo key for emailing new website requests (lib/alert.js). ALERT_EMAIL and ALERT_FROM are optional.
 PII_ENCRYPTION_KEY    32 random bytes, base64. Encrypts SSNs, EINs and employee documents. Never change or lose it: that data can't be read without it.
+STAGING               Set to 1 only on the staging copy (`/opt/web/env/mcs-staging.env`): shows the STAGING badge.
 ```
 
 ## Key Decisions
