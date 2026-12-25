@@ -29,6 +29,7 @@
     .process-num { width: 52px; height: 52px; background: var(--orange); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-family: 'Playfair Display', sans-serif; font-size: 1.2rem; font-weight: 700; color: white; }
     .process-step h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
     .process-step p { font-size: 13px; color: var(--slate); line-height: 1.5; }
+    @media (max-width: 768px) { .service-detail-body, .process-grid { grid-template-columns: minmax(0,1fr); } .process-step::after { display: none; } }
   </style>
 </head>
 <body>
@@ -88,10 +89,11 @@
           </div>
         </div>
         <div class="service-detail-cta">
-          <div class="badge badge-orange">After-Hours & Weekends</div>
+          <div class="badge badge-orange">24/7 Emergency Line</div>
           <h3 style="font-size:1.1rem;font-weight:700">Property Emergency?</h3>
           <p class="price-note">Call us right away. You'll sign a short work authorization with our rates before we start.</p>
           <a href="tel:6362524203" class="btn-primary">📞 Call Now</a>
+          <a href="/emergency" class="btn-dark" style="padding:12px 20px;font-size:14px">Request Emergency Help →</a>
           <p class="price-note"><strong>Good to know:</strong> Emergency calls carry a dispatch fee. After-hours, weekend, and holiday rates apply only to the first emergency visit. You're responsible for your deductible and anything your insurer doesn't cover.</p>
         </div>
       </div>
@@ -258,5 +260,6 @@
   </div>
   <div class="footer-bottom"><p>© 2025 Missouri Construction Service. All rights reserved.</p><div class="footer-bottom-links"><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a></div></div>
 </footer>
+<script src="/site.js"></script>
 </body>
 </html>

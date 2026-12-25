@@ -78,6 +78,9 @@ function publicFile(urlPath) {
 
 const REWRITES = { '/admin': '/admin.html', '/admin-login': '/admin-login.html', '/careers': '/careers.html' }
 
+// The one script the pages share. Other .js files stay private.
+app.get('/site.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(join(ROOT, 'site.js')))
+
 app.get('*', (req, res, next) => {
   let p
   try { p = decodeURIComponent(req.path) } catch { return res.status(400).end() }

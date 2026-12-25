@@ -456,6 +456,7 @@
     .footer-bottom-links { display: flex; gap: 20px; }
     .footer-bottom-links a { color: #9ca3af; text-decoration: none; font-size: 13px; transition: color .2s; }
     .footer-bottom-links a:hover { color: var(--orange); }
+      @media (max-width: 768px) { body { overflow-x: hidden; } [style*="grid-template-columns"], section [class$="-grid"], section [class$="-inner"], section [class$="-layout"], .hero-content, footer .footer-grid { grid-template-columns: minmax(0,1fr) !important; } .hero-visual { display: none; } section { padding-left: 5% !important; padding-right: 5% !important; } }
   </style>
 </head>
 <body>
@@ -941,5 +942,6 @@
   </div>
 </footer>
 
+<script src="/site.js"></script>
 </body>
 </html>

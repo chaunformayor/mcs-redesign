@@ -50,6 +50,7 @@
     .newsletter-form input:focus { border-color: var(--orange); }
     .newsletter-form button { background: var(--orange); color: white; border: none; border-radius: 8px; padding: 11px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; transition: background .2s; }
     .newsletter-form button:hover { background: var(--orange-dark); }
+      @media (max-width: 768px) { .blog-layout, .blog-featured, .blog-list-card { grid-template-columns: minmax(0,1fr) !important; } #blog-featured > div[style*="span 2"] { grid-column: auto !important; } }
   </style>
 </head>
 <body>
@@ -220,5 +221,6 @@ function subscribeNewsletter() {
 
 loadBlog();
 </script>
+<script src="/site.js"></script>
 </body>
 </html>

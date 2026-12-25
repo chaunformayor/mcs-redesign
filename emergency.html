@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="24/7 emergency board-up, storm, flood and water damage response in St. Louis. Call (636) 252-4203." />
+  <title>Emergency Help — Missouri Construction Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    .contact-card { background:white; border-radius:18px; border:1px solid var(--border); padding:40px; }
+    .contact-card h1 { font-size:2rem; margin-bottom:6px; }
+    .contact-card > p { font-size:15px; color:var(--slate); margin-bottom:20px; }
+    .big-call { display:flex; justify-content:center; background:#b91c1c; color:#fff; font-size:24px; font-weight:700; border-radius:12px; padding:22px; text-decoration:none; margin-bottom:28px; }
+    @media (max-width:480px) { .contact-card { padding:24px; } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="logo">
+    <div class="logo-icon"><svg viewBox="0 0 24 24"><path d="M13.78 4L9 8.78V11H6L2 15l3 3 4-4h2.22L16 9.22 13.78 4zm-1.41 1.41L14 7.05l-4.59 4.59H8v-1.41l4.37-4.82zM18 8l-2 2 2.5 2.5 2-2L18 8z"/></svg></div>
+    <div class="logo-text"><span>Missouri Construction</span><span>Service — St. Louis, MO</span></div>
+  </a>
+  <div class="nav-links">
+    <a href="/">Home</a><a href="/about">About</a><a href="/services">Services</a><a href="/portfolio">Portfolio</a><a href="/blog">Blog</a><a href="/careers">Careers</a><a href="/contact" >Contact</a>
+    <a href="/contact" class="nav-cta">Request Quote</a>
+  </div>
+</nav>
+
+<section style="background:var(--light);padding-top:110px">
+  <div class="container" style="max-width:640px">
+    <div class="contact-card">
+      <h1>Property Emergency?</h1>
+      <p>Call now for the fastest help. We answer 24/7.</p>
+      <a class="big-call" href="tel:6362524203">📞 (636) 252-4203</a>
+      <div id="em-form-wrap" hidden>
+      <p>Can't call? Send this and we'll call you back.</p>
+      <div id="em-success" class="form-success"><h3>✅ Request Sent</h3><p>We'll call you back. If things are getting worse, call <a href="tel:6362524203">(636) 252-4203</a> now.</p></div>
+      <div id="em-error" class="form-error"></div>
+      <form id="emergency-form">
+        <div class="form-group"><label>Your Name <span class="required">*</span></label><input type="text" name="name" autocomplete="name" required /></div>
+        <div class="form-group"><label>Phone <span class="required">*</span></label><input type="tel" name="phone" autocomplete="tel" required /></div>
+        <div class="form-group"><label>Property Address <span class="required">*</span></label><input type="text" name="address" autocomplete="street-address" required /></div>
+        <div class="form-group"><label>What Happened? <span class="required">*</span></label><select name="project_description" required><option value="">— Choose one —</option><option>Water leak or burst pipe</option><option>Flood</option><option>Storm or tornado damage</option><option>Board-up needed</option><option>Roof damage</option><option>Something else</option></select></div>
+        <div class="form-group"><label>Photo (optional)</label><input type="file" id="em-photo" accept="image/*" /></div>
+        <button type="submit" class="btn-primary" style="width:100%;justify-content:center">Request Emergency Help →</button>
+      </form>
+      </div>
+    </div>
+  </div>
+</section>
+<footer>
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <a href="/" class="logo"><div class="logo-icon"><svg viewBox="0 0 24 24"><path d="M13.78 4L9 8.78V11H6L2 15l3 3 4-4h2.22L16 9.22 13.78 4zm-1.41 1.41L14 7.05l-4.59 4.59H8v-1.41l4.37-4.82zM18 8l-2 2 2.5 2.5 2-2L18 8z"/></svg></div><div class="logo-text"><span>Missouri Construction</span><span>Service — St. Louis, MO</span></div></a>
+      <p>Quality craftsmanship across Missouri since 1999.</p>
+    </div>
+    <div><h4>Services</h4><ul><li><a href="/services">General Contracting</a></li><li><a href="/services">Remodeling</a></li><li><a href="/services">Roofing</a></li><li><a href="/services">Plumbing</a></li><li><a href="/services">Emergency Services</a></li><li><a href="/services">Electrical</a></li></ul></div>
+    <div><h4>Company</h4><ul><li><a href="/about">About Us</a></li><li><a href="/portfolio">Portfolio</a></li><li><a href="/blog">Blog</a></li><li><a href="/contact">Contact</a></li></ul></div>
+    <div><h4>Contact Us</h4>
+      <div class="footer-contact-item"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>(636) 252-4203</div>
+      <div class="footer-contact-item"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>info@missouriconstructionservice.com</div>
+    </div>
+  </div>
+  <div class="footer-bottom"><p>© 2025 Missouri Construction Service. All rights reserved.</p><div class="footer-bottom-links"><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a></div></div>
+</footer>
+
+<script>
+const wrap = document.getElementById('em-form-wrap');
+const form = document.getElementById('emergency-form');
+fetch('/api/quotes').then(r => r.json()).then(j => { wrap.hidden = !j.alerts; }).catch(() => {});
+
+// Shrink the photo in the browser so it sends quickly on a phone signal.
+async function smallJpeg(file) {
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  await img.decode();
+  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  URL.revokeObjectURL(img.src);
+  return canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const errEl = document.getElementById('em-error');
+  errEl.classList.remove('show');
+  const btn = form.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Sending...';
+  try {
+    const body = { ...Object.fromEntries(new FormData(form)), emergency: true };
+    const file = document.getElementById('em-photo').files[0];
+    if (file) body.photo = await smallJpeg(file).catch(() => undefined);
+    const res = await fetch('/api/quotes', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Something went wrong.');
+    form.style.display = 'none';
+    document.getElementById('em-success').classList.add('show');
+  } catch (err) {
+    errEl.textContent = err.message + ' Please call (636) 252-4203.';
+    errEl.classList.add('show');
+    btn.disabled = false; btn.textContent = 'Request Emergency Help →';
+  }
+});
+</script>
+<script src="/site.js"></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { prisma } from '../lib/db.js'
+import { sendAlert } from '../lib/alert.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
@@ -17,6 +18,12 @@ export default async function handler(req, res) {
       message: b.message.trim(),
       source:  b.source  ?? 'contact-form',
     },
+  })
+
+  await sendAlert({
+    subject: `New website message from ${b.name.trim()}`,
+    replyTo: b.email.trim(),
+    lines: [`Name: ${b.name.trim()}`, `Email: ${b.email.trim()}`, b.phone && `Phone: ${b.phone}`, '', b.message.trim()].filter(l => l || l === ''),
   })
 
   return res.status(201).json({ success: true })

@@ -317,7 +317,7 @@
       <div class="card">
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Contact</th><th>Service</th><th>Timeline</th><th>Budget</th><th>Date</th><th>Status</th></tr></thead>
+            <thead><tr><th>Name</th><th>Contact</th><th>Service</th><th>Details</th><th>Timeline</th><th>Budget</th><th>Date</th><th>Status</th></tr></thead>
             <tbody id="quote-tbody"></tbody>
           </table>
         </div>
@@ -1323,14 +1323,15 @@ async function loadQuotes() {
     $('quote-tbody').innerHTML = (d.quotes||[]).length ? (d.quotes||[]).map(r => `
       <tr>
         <td class="td-bold">${esc(r.name)}</td>
-        <td><a href="mailto:${esc(r.email)}" style="color:var(--orange)">${esc(r.email)}</a><br><span class="td-muted">${esc(r.phone)}</span></td>
+        <td>${r.email?`<a href="mailto:${esc(r.email)}" style="color:var(--orange)">${esc(r.email)}</a><br>`:''}<a href="tel:${esc(r.phone)}" class="td-muted">${esc(r.phone)}</a></td>
         <td><span class="badge badge-orange">${esc(r.service)}</span></td>
+        <td class="td-muted" style="max-width:260px">${esc(r.address||'')}${r.address&&r.projectDescription?'<br>':''}${esc(r.projectDescription||'')}${r.hasPhoto?`<br><a href="/api/admin/quotes?photo=${r.id}" target="_blank" style="color:var(--orange);font-weight:600">View photo</a>`:''}</td>
         <td class="td-muted">${esc(r.timeline||'—')}</td>
         <td class="td-muted">${esc(r.budget||'—')}</td>
         <td class="td-muted">${fmtDate(r.createdAt)}</td>
         <td>${badge(r.status)}</td>
       </tr>`).join('')
-      : `<tr><td colspan="7" class="empty">No quote requests yet.</td></tr>`;
+      : `<tr><td colspan="8" class="empty">No quote requests yet.</td></tr>`;
     updateTime();
   } catch(e) { toast(e.message,'error'); }
 }
