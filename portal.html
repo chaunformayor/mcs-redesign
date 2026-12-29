@@ -75,6 +75,9 @@
   .banner{border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px}
   .banner.warn{background:#fffbeb;border:1px solid #fcd34d;color:#92400e}
   .banner a{font-weight:700;color:inherit}
+  .item.row{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+  .item.row .main{flex:1;min-width:210px}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}
   .cards.two{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
   .stat .chip{margin-top:6px}
   td.wrapok{white-space:normal;min-width:160px}
@@ -428,6 +431,11 @@ async function renderJobs(view) {
   wireBanner(view);
 }
 
+// What the office said, or when and how it was paid.
+const invoiceNote = i => i.status === 'rejected' ? `The office says: ${esc(i.adminNote || 'please check this invoice')}`
+  : i.status === 'paid' ? `Paid ${day(i.paidOn)}${i.paidMethod ? ' by ' + esc(PAID_BY[i.paidMethod] || i.paidMethod) : ''}${i.paidReference ? ' (' + esc(i.paidReference) + ')' : ''}`
+  : i.status === 'approved' ? 'Approved, payment is on its way' : '';
+
 async function renderInvoices(view) {
   const [data, banner] = await Promise.all([api('invoices'), complianceBanner()]);
   view.innerHTML = `${banner}
@@ -448,17 +456,15 @@ async function renderInvoices(view) {
         <button class="btn small" type="submit" id="inv-send" style="margin-top:16px">Send invoice</button>
       </form></div>
     <div class="panel"><h2>Your invoices</h2>
-      <div class="wrap" style="margin-top:10px"><table>
-        <thead><tr><th>Date</th><th>Invoice #</th><th>Job</th><th class="num">Amount</th><th>Status</th><th>Details</th><th></th></tr></thead>
-        <tbody>${data.invoices.map(i => `<tr>
-          <td>${day(i.invoiceDate)}</td><td>${esc(i.invoiceNumber || '—')}</td><td class="wrapok">${esc(i.jobTitle || '—')}</td>
-          <td class="num"><b>${money(i.amount)}</b></td><td>${chip(i.status)}</td>
-          <td class="wrapok muted">${i.status === 'rejected' ? `The office says: ${esc(i.adminNote || 'please check this invoice')}`
-            : i.status === 'paid' ? `Paid ${day(i.paidOn)}${i.paidMethod ? ' by ' + esc(PAID_BY[i.paidMethod] || i.paidMethod) : ''}${i.paidReference ? ' (' + esc(i.paidReference) + ')' : ''}`
-            : i.status === 'approved' ? 'Approved, payment is on its way' : ''}</td>
-          <td style="white-space:nowrap">${i.fileId ? `<a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=vendor-file&id=${i.fileId}">Open file</a> ` : ''}
-            ${i.status === 'submitted' ? `<button type="button" class="btn small ghost" data-withdraw="${i.id}">Withdraw</button>` : ''}</td></tr>`).join('')
-          || '<tr><td colspan="7" class="muted">You haven’t sent any invoices yet.</td></tr>'}</tbody></table></div></div>`;
+      ${data.invoices.map(i => `<div class="item row">
+        <div class="main">
+          <h3>${money(i.amount)} ${chip(i.status)}</h3>
+          <div class="muted" style="margin-top:2px">${day(i.invoiceDate)}${i.invoiceNumber ? ' · Invoice ' + esc(i.invoiceNumber) : ''}${i.jobTitle ? ' · ' + esc(i.jobTitle) : ''}</div>
+          ${invoiceNote(i) ? `<div class="muted" style="margin-top:4px">${invoiceNote(i)}</div>` : ''}
+        </div>
+        <div class="acts">${i.fileId ? `<a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=vendor-file&id=${i.fileId}">Open file</a>` : ''}
+          ${i.status === 'submitted' ? `<button type="button" class="btn small ghost" data-withdraw="${i.id}">Withdraw</button>` : ''}</div></div>`).join('')
+        || '<p class="muted" style="margin-top:12px">You haven’t sent any invoices yet.</p>'}</div>`;
   wireBanner(view);
 
   view.querySelectorAll('[data-withdraw]').forEach(button => button.addEventListener('click', async () => {
@@ -518,12 +524,12 @@ async function renderVendorDocs(view) {
         <button class="btn small" type="submit" id="vd-send" style="margin-top:16px">Upload</button>
       </form></div>
     <div class="panel"><h2>What you’ve uploaded</h2>
-      <div class="wrap" style="margin-top:10px"><table>
-        <thead><tr><th>Type</th><th>File</th><th>Runs out</th><th>Uploaded</th><th>Size</th><th></th></tr></thead>
-        <tbody>${data.files.map(f => `<tr><td>${esc(f.kindLabel)}</td><td class="wrapok">${esc(f.name)}</td><td>${f.expiresOn ? day(f.expiresOn) : '—'}</td>
-          <td>${day(f.uploadedAt)}</td><td>${size(f.size)}</td>
-          <td><a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=vendor-file&id=${f.id}">Open</a></td></tr>`).join('')
-          || '<tr><td colspan="6" class="muted">Nothing uploaded yet.</td></tr>'}</tbody></table></div></div>`;
+      ${data.files.map(f => `<div class="item row">
+        <div class="main"><h3>${esc(f.kindLabel)}</h3>
+          <div class="muted" style="margin-top:2px;word-break:break-word">${esc(f.name)}</div>
+          <div class="muted">${f.expiresOn ? 'Runs out ' + day(f.expiresOn) + ' · ' : ''}Uploaded ${day(f.uploadedAt)} · ${size(f.size)}</div></div>
+        <div class="acts"><a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=vendor-file&id=${f.id}">Open</a></div></div>`).join('')
+        || '<p class="muted" style="margin-top:12px">Nothing uploaded yet.</p>'}</div>`;
 
   // Insurance needs the date it runs out; a license may have one; a W-9 or other file doesn't.
   const syncExpiry = () => {

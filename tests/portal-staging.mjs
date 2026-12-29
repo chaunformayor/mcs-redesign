@@ -336,7 +336,7 @@ try {
   const file2 = await upload(vA, 'invoice', pdf('A invoice 2'), { name: 'invoice-2.pdf' })
   const inv2 = (await sendInvoice(vA, { ...draft, invoiceNumber: 'A-002', fileId: file2.data.file.id })).data.invoice
   const queue = (await adminApi('GET', '/api/admin/vendors?section=invoices&status=review')).data.invoices
-  check('the office sees it in the review queue', queue.some(i => i.id === inv2.id && i.vendorName === 'Portal Test Vendor A' && i.amount === 1250.5 && i.fileName === 'invoice-2.pdf'))
+  check('the office sees it in the review queue', queue.some(i => i.id === inv2.id && i.vendorName === 'Portal Test Vendor A' && i.amount === 1250.5 && i.fileName === 'invoice-2.pdf' && i.jobAmount === 2500 && i.jobInvoiced === 1250.5))
   check('the sidebar count includes it', (await adminApi('GET', '/api/admin/vendors?section=summary')).data.toReview >= 1)
   const decide = (action, extra = {}) => adminApi('PUT', `/api/admin/vendors?section=invoices&id=${inv2.id}`, { action, ...extra })
   const seen = async () => (await as(vA, 'GET', '/api/portal?action=invoices')).data.invoices.find(i => i.id === inv2.id)

@@ -791,7 +791,7 @@
           <select id="vj-status"><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div>
         <div></div>
       </div>
-      <div class="form-group"><label>What needs doing</label><textarea id="vj-desc" maxlength="2000"></textarea></div>
+      <div class="form-group"><label>What needs doing <span style="text-transform:none;font-weight:400;color:var(--slate)">(the vendor can read this)</span></label><textarea id="vj-desc" maxlength="2000"></textarea></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('vjob-modal')">Cancel</button>
@@ -812,6 +812,7 @@
       <div id="vi-details"></div>
       <div class="form-group" style="margin-top:16px"><label>Note to the vendor <span id="vi-note-hint" style="text-transform:none;font-weight:400;color:var(--slate)"></span></label><textarea id="vi-note" maxlength="1000"></textarea></div>
       <div id="vi-paid-box">
+        <p style="font-size:12px;color:var(--slate);margin-bottom:8px">Paid it? Fill these in and press “Mark paid”.</p>
         <div class="form-row-3">
           <div class="form-group"><label>Paid on</label><input type="date" id="vi-paid-on" /></div>
           <div class="form-group"><label>How</label>
@@ -1843,7 +1844,7 @@ const portalRoleHelp = {
   admin: 'Admins sign in to this admin area and can do everything.',
   employee: 'Employees see only their own pay stubs, paperwork and documents.',
   client: 'Clients get a simple login for now. More for clients is coming.',
-  vendor: 'Vendors see the jobs you give them, send invoices and upload their W-9 and insurance.',
+  vendor: 'Vendors see the jobs you give them, send invoices and upload their W-9 and insurance. Use the company name as the name.',
 };
 const portalEvents = {
   login:'Signed in', login_failed:'Wrong email or password', locked:'Locked after too many wrong tries',
@@ -2960,7 +2961,8 @@ function openVendorInvoice(id) {
     kvRow('Vendor', esc(i.vendorName || '—') + ' <span class="td-muted">' + esc(i.vendorEmail || '') + '</span>'),
     kvRow('Invoice', esc(i.invoiceNumber || '—') + ' &nbsp;·&nbsp; dated ' + fmtDate(i.invoiceDate)),
     kvRow('Amount', '<b>' + fmt$(i.amount) + '</b>'),
-    kvRow('Job', esc(i.jobTitle || 'Not for a specific job') + (i.poNumber ? ' &nbsp;·&nbsp; PO ' + esc(i.poNumber) : '')),
+    kvRow('Job', esc(i.jobTitle || 'Not for a specific job') + (i.poNumber ? ' &nbsp;·&nbsp; PO ' + esc(i.poNumber) : '') +
+      (i.jobAmount !== null && i.jobAmount !== undefined ? `<br><span class="td-muted">Agreed ${fmt$(i.jobAmount)} · invoiced so far ${fmt$(i.jobInvoiced)}</span>${i.jobInvoiced > i.jobAmount ? ' <b style="color:var(--red)">over the agreed amount</b>' : ''}` : '')),
     kvRow('What for', i.description ? '<span style="white-space:pre-wrap">' + esc(i.description) + '</span>' : '—'),
     kvRow('Their file', i.fileId ? `<a target="_blank" rel="noopener" href="/api/admin/vendors?section=file&id=${i.fileId}">${esc(i.fileName || 'Open file')}</a>` : 'None attached'),
     kvRow('Sent', fmtDate(i.createdAt)),

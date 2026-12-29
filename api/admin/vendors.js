@@ -36,14 +36,10 @@ export default async function handler(req, res) {
   }
 }
 
-// What the sidebar badge shows: invoices waiting for review, and vendors whose paperwork needs attention.
+// What the sidebar badge shows: invoices waiting for review. (Kept to one cheap count, because the
+// admin page asks for it every time it opens.)
 async function summary(res) {
-  const [toReview, people] = await Promise.all([
-    prisma.vendorInvoice.count({ where: { status: 'submitted' } }),
-    vendorOverview(),
-  ])
-  const needsAttention = people.filter(v => v.status !== 'disabled' && (v.compliance.w9.state === 'missing' || ['missing', 'expired', 'expiring'].includes(v.compliance.insurance.state))).length
-  return res.json({ toReview, needsAttention })
+  return res.json({ toReview: await prisma.vendorInvoice.count({ where: { status: 'submitted' } }) })
 }
 
 // Every vendor login with what the office needs to know at a glance.
@@ -136,6 +132,9 @@ async function jobs(req, res, { id, actor }) {
 const invoiceRow = i => ({
   id: i.id, vendorId: i.vendorId, vendorName: i.vendor?.name ?? null, vendorEmail: i.vendor?.email ?? null,
   jobId: i.jobId, jobTitle: i.job?.title ?? null, poNumber: i.job?.poNumber ?? null,
+  // So the office can see at a glance whether the job's agreed amount is being exceeded.
+  jobAmount: i.job?.amount == null ? null : num(i.job.amount),
+  jobInvoiced: i.job ? i.job.invoices.filter(x => x.status !== 'rejected').reduce((sum, x) => sum + num(x.amount), 0) : null,
   invoiceNumber: i.invoiceNumber, invoiceDate: i.invoiceDate, amount: num(i.amount), description: i.description,
   status: i.status, adminNote: i.adminNote, decidedAt: i.decidedAt, paidOn: i.paidOn, paidMethod: i.paidMethod, paidReference: i.paidReference,
   createdAt: i.createdAt, fileId: i.fileId, fileName: i.file?.fileName ?? null,
@@ -147,7 +146,11 @@ async function invoices(req, res, { id, actor }) {
     const where = filter === 'review' ? { status: 'submitted' } : filter === 'all' ? {} : INVOICE_STATUSES.includes(filter) ? { status: filter } : { status: 'submitted' }
     const list = await prisma.vendorInvoice.findMany({
       where, orderBy: { id: 'desc' }, take: 300,
-      include: { vendor: { select: { name: true, email: true } }, job: { select: { title: true, poNumber: true } }, file: { select: { fileName: true } } },
+      include: {
+        vendor: { select: { name: true, email: true } },
+        job: { select: { title: true, poNumber: true, amount: true, invoices: { select: { amount: true, status: true } } } },
+        file: { select: { fileName: true } },
+      },
     })
     return res.json({ invoices: list.map(invoiceRow) })
   }
