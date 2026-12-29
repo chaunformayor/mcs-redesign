@@ -215,6 +215,10 @@
   <ul class="sb-nav">
     <li><a onclick="showView('hr')" id="nav-hr"><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>Employees</a></li>
   </ul>
+  <div class="sb-label">Portal</div>
+  <ul class="sb-nav">
+    <li><a onclick="showView('portal')" id="nav-portal"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>Portal logins</a></li>
+  </ul>
   <div class="sb-label">System</div>
   <ul class="sb-nav">
     <li><a onclick="showView('settings')" id="nav-settings"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>Settings</a></li>
@@ -394,6 +398,35 @@
             <tbody id="hr-tbody"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <!-- PORTAL LOGINS -->
+    <div id="view-portal" class="view">
+      <div class="tab-row">
+        <button class="tab-pill active" onclick="portalTab('users',this)">People</button>
+        <button class="tab-pill" onclick="portalTab('roles',this)">Roles &amp; permissions</button>
+        <button class="tab-pill" onclick="portalTab('activity',this)">Activity</button>
+      </div>
+      <div id="portal-pane-users">
+        <p style="font-size:13px;color:var(--slate);margin-bottom:12px">Everyone who can sign in at <b>/portal</b>. Add a person, pick their role, and send them their private link.</p>
+        <div class="card"><div class="tbl-wrap"><table>
+          <thead><tr><th>Person</th><th>Role</th><th>Linked employee</th><th>Status</th><th>Last sign-in</th><th>Actions</th></tr></thead>
+          <tbody id="portal-tbody"></tbody>
+        </table></div></div>
+      </div>
+      <div id="portal-pane-roles" style="display:none">
+        <p style="font-size:13px;color:var(--slate);margin-bottom:12px">Tick what each role may do. Changes apply the next time someone opens a page. Admins can always do everything.</p>
+        <div class="card"><div class="tbl-wrap"><table>
+          <thead><tr><th>Permission</th><th style="text-align:center">Employee</th><th style="text-align:center">Client</th><th style="text-align:center">Vendor</th><th style="text-align:center">Admin</th></tr></thead>
+          <tbody id="perm-tbody"></tbody>
+        </table></div></div>
+      </div>
+      <div id="portal-pane-activity" style="display:none">
+        <div class="card"><div class="tbl-wrap"><table>
+          <thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Details</th></tr></thead>
+          <tbody id="activity-tbody"></tbody>
+        </table></div></div>
       </div>
     </div>
 
@@ -634,6 +667,61 @@
   </div>
 </div>
 
+<!-- PORTAL PERSON MODAL (add or edit) -->
+<div class="modal-overlay" id="portal-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="portal-modal-title">Add a person</h2>
+      <button class="modal-close" onclick="closeModal('portal-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="pu-id" />
+      <p id="pu-intro" style="font-size:13px;color:var(--slate);margin-bottom:16px">They get a private link to choose their own password. You pick their role, and can change it later.</p>
+      <div class="form-row">
+        <div class="form-group"><label>Name <span class="required">*</span></label><input type="text" id="pu-name" /></div>
+        <div class="form-group"><label>Email <span class="required">*</span></label><input type="email" id="pu-email" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Role</label>
+          <select id="pu-role" onchange="togglePortalEmployee()">
+            <option value="employee">Employee</option>
+            <option value="client">Client</option>
+            <option value="vendor">Vendor</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="form-group" id="pu-emp-group"><label>Which employee? <span class="required">*</span></label><select id="pu-employee" onchange="portalEmployeePicked()"></select></div>
+      </div>
+      <p id="pu-help" style="font-size:12px;color:var(--slate)"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('portal-modal')">Cancel</button>
+      <button class="btn btn-primary" id="pu-save" onclick="savePortalUser()">Create login</button>
+    </div>
+  </div>
+</div>
+
+<!-- PORTAL LINK MODAL -->
+<div class="modal-overlay" id="portal-link-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="plink-title">Private link</h2>
+      <button class="modal-close" onclick="closeModal('portal-link-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:14px;margin-bottom:14px" id="plink-to"></p>
+      <div class="form-group"><label>Private link (works once)</label><input type="text" id="plink-url" readonly onclick="this.select()" /></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn btn-primary" id="plink-gmail" target="_blank" rel="noopener" style="text-decoration:none">✉️ Open in Gmail</a>
+        <a class="btn btn-ghost" id="plink-mailto" style="text-decoration:none">Open in email app</a>
+        <button class="btn btn-ghost" onclick="copyPortalLink()">Copy link</button>
+      </div>
+      <p style="font-size:12px;color:var(--slate);margin-top:12px">Nothing is sent until you press Send in your email. This link is shown only now; you can always make a new one.</p>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('portal-link-modal')">Close</button></div>
+  </div>
+</div>
+
 <!-- INVITE (ONLINE PAPERWORK) MODAL -->
 <div class="modal-overlay" id="invite-modal">
   <div class="modal">
@@ -836,7 +924,7 @@
       <input type="hidden" id="docs-emp-id" />
       <div class="tbl-wrap" style="margin-bottom:24px">
         <table>
-          <thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Document</th><th>Type</th><th>Uploaded</th><th>In their portal</th><th>Actions</th></tr></thead>
           <tbody id="docs-tbody"></tbody>
         </table>
       </div>
@@ -864,6 +952,7 @@
             <span id="doc-file-name">PDF, JPG, PNG — max 10MB</span>
           </div>
         </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:500;margin-bottom:14px"><input type="checkbox" id="doc-share" /> Show this document in their portal</label>
         <button class="btn btn-primary" id="doc-upload-btn" onclick="uploadEmployeeDoc()">Upload Document</button>
       </div>
     </div>
@@ -934,9 +1023,9 @@ function updateTime() {
 }
 
 // ─── Navigation ───────────────────────────────────────────────
-const viewTitles = { dashboard:'Dashboard', blog:'Blog Posts', projects:'Projects', testimonials:'Testimonials', inquiries:'Inquiries', quotes:'Quote Requests', applications:'Applications', settings:'Settings', estimator:'Rehab Estimator', hr:'Employees' };
-const viewLoaders = { dashboard:loadDashboard, blog:loadBlog, projects:loadProjects, testimonials:loadTestimonials, inquiries:loadInquiries, quotes:loadQuotes, applications:loadApplications, settings:loadSettings, hr:loadHR };
-const topbarActions = { blog:['+ New Post', () => openBlogModal()], projects:['+ New Project', () => openProjModal()], testimonials:['+ New Testimonial', () => openTestModal()], hr:['+ Add Employee', () => openEmpModal()] };
+const viewTitles = { dashboard:'Dashboard', blog:'Blog Posts', projects:'Projects', testimonials:'Testimonials', inquiries:'Inquiries', quotes:'Quote Requests', applications:'Applications', settings:'Settings', estimator:'Rehab Estimator', hr:'Employees', portal:'Portal logins' };
+const viewLoaders = { dashboard:loadDashboard, blog:loadBlog, projects:loadProjects, testimonials:loadTestimonials, inquiries:loadInquiries, quotes:loadQuotes, applications:loadApplications, settings:loadSettings, hr:loadHR, portal:loadPortal };
+const topbarActions = { blog:['+ New Post', () => openBlogModal()], projects:['+ New Project', () => openProjModal()], testimonials:['+ New Testimonial', () => openTestModal()], hr:['+ Add Employee', () => openEmpModal()], portal:['+ Add person', () => openPortalUser()] };
 
 function showView(v) {
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
@@ -1626,6 +1715,201 @@ function deleteEmployee(id) {
     try { await api('/api/admin/employees?id='+id, {method:'DELETE'}); toast('Employee removed.'); loadHR(); }
     catch(e) { toast(e.message,'error'); }
   });
+}
+
+// ─── Portal logins ────────────────────────────────────────────
+let portalUsers = [], portalEmployees = [], portalPane = 'users', portalLinkUrl = '';
+const roleLabels = { admin:'Admin', employee:'Employee', client:'Client', vendor:'Vendor' };
+const portalRoleHelp = {
+  admin: 'Admins sign in to this admin area and can do everything.',
+  employee: 'Employees see only their own pay stubs, paperwork and documents.',
+  client: 'Clients get a simple login for now. More for clients is coming.',
+  vendor: 'Vendors get a simple login for now. More for vendors is coming.',
+};
+const portalEvents = {
+  login:'Signed in', login_failed:'Wrong email or password', locked:'Locked after too many wrong tries',
+  invited:'Login created', invite_link_created:'New invite link made', reset_link_created:'Password reset link made',
+  invite_accepted:'Chose a password', password_reset:'Reset their password', password_changed:'Changed their password',
+  profile_updated:'Updated their details', user_updated:'Login changed', user_deleted:'Login deleted', permission_changed:'Permission changed',
+};
+
+async function loadPortal() {
+  try {
+    const d = await api('/api/admin/portal?section=users');
+    portalUsers = d.users || [];
+    portalEmployees = d.employees || [];
+    renderPortalUsers();
+    if (portalPane === 'roles') await loadRoles();
+    if (portalPane === 'activity') await loadActivity();
+    updateTime();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function portalTab(pane, btn) {
+  portalPane = pane;
+  document.querySelectorAll('#view-portal .tab-pill').forEach(b => b.classList.toggle('active', b === btn));
+  for (const name of ['users', 'roles', 'activity']) $('portal-pane-' + name).style.display = name === pane ? '' : 'none';
+  if (pane === 'roles') loadRoles().catch(e => toast(e.message, 'error'));
+  if (pane === 'activity') loadActivity().catch(e => toast(e.message, 'error'));
+}
+
+function renderPortalUsers() {
+  const status = u => u.status === 'active' ? '<span class="badge badge-active">Active</span>'
+    : u.status === 'disabled' ? '<span class="badge badge-terminated">Turned off</span>'
+    : '<span class="badge badge-new">Invited</span>';
+  $('portal-tbody').innerHTML = portalUsers.length ? portalUsers.map(u => `<tr>
+    <td class="td-bold">${esc(u.name)}<br><span class="td-muted">${esc(u.email)}</span></td>
+    <td><span class="badge badge-orange">${esc(roleLabels[u.role] || u.role)}</span></td>
+    <td class="td-muted">${esc(u.employeeName || '—')}</td>
+    <td>${status(u)}${u.openLink ? `<br><span class="td-muted">link open until ${new Date(u.openLink.expiresAt).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' })}</span>` : ''}</td>
+    <td class="td-muted">${u.lastLoginAt ? esc(new Date(u.lastLoginAt).toLocaleString('en-US')) : 'Never'}</td>
+    <td class="td-actions">
+      <button class="btn btn-ghost btn-sm" onclick="portalLink(${u.id})" title="${u.status === 'invited' ? 'Make a new invite link' : 'Make a password reset link'}">🔗 Link</button>
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="openPortalUser(${u.id})" title="Edit">✏️</button>
+      <button class="btn btn-ghost btn-sm" onclick="togglePortalUser(${u.id})">${u.status === 'disabled' ? 'Turn on' : 'Turn off'}</button>
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="deletePortalUser(${u.id})" title="Delete">🗑️</button>
+    </td></tr>`).join('') : '<tr><td colspan="6" class="empty">No one has a portal login yet. Click “+ Add person”.</td></tr>';
+}
+
+function openPortalUser(id) {
+  const u = id ? portalUsers.find(x => x.id === id) : null;
+  $('pu-id').value = id || '';
+  $('portal-modal-title').textContent = u ? 'Edit ' + u.name : 'Add a person';
+  $('pu-intro').style.display = u ? 'none' : '';
+  $('pu-name').value = u?.name || '';
+  $('pu-email').value = u?.email || '';
+  $('pu-email').readOnly = !!u;
+  $('pu-role').value = u?.role || 'employee';
+  const free = portalEmployees.filter(e => !e.hasLogin || e.id === u?.employeeId);
+  $('pu-employee').innerHTML = '<option value="">Choose…</option>' + free.map(e => `<option value="${e.id}">${esc(e.firstName + ' ' + e.lastName)}${e.employmentType === '1099' ? ' (1099)' : ''}</option>`).join('');
+  $('pu-employee').value = u?.employeeId || '';
+  $('pu-save').textContent = u ? 'Save' : 'Create login';
+  togglePortalEmployee();
+  openModal('portal-modal');
+}
+
+function togglePortalEmployee() {
+  const role = $('pu-role').value;
+  $('pu-emp-group').style.display = role === 'employee' ? '' : 'none';
+  $('pu-help').textContent = portalRoleHelp[role];
+}
+
+// Picking an employee fills in their name and email when adding someone new.
+function portalEmployeePicked() {
+  const e = portalEmployees.find(x => x.id === parseInt($('pu-employee').value));
+  if (!e || $('pu-id').value) return;
+  if (!$('pu-name').value.trim()) $('pu-name').value = e.firstName + ' ' + e.lastName;
+  if (!$('pu-email').value.trim() && e.email) $('pu-email').value = e.email;
+}
+
+async function savePortalUser() {
+  const id = $('pu-id').value;
+  const role = $('pu-role').value;
+  const body = { name: $('pu-name').value.trim(), role, employee_id: role === 'employee' ? ($('pu-employee').value || null) : null };
+  const btn = $('pu-save');
+  btn.disabled = true;
+  try {
+    if (id) {
+      await api('/api/admin/portal?section=users&id=' + id, { method:'PUT', body:JSON.stringify(body) });
+      toast('Saved.');
+      closeModal('portal-modal');
+      loadPortal();
+    } else {
+      body.email = $('pu-email').value.trim();
+      const d = await api('/api/admin/portal?section=invite', { method:'POST', body:JSON.stringify(body) });
+      closeModal('portal-modal');
+      loadPortal();
+      showPortalLink(d.user, 'invite', d.token, d.expiresAt);
+    }
+  } catch(e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; }
+}
+
+async function portalLink(id) {
+  try {
+    const d = await api('/api/admin/portal?section=link&id=' + id, { method:'POST' });
+    loadPortal();
+    showPortalLink(d.user, d.kind, d.token, d.expiresAt);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function showPortalLink(user, kind, token, expiresAt) {
+  portalLinkUrl = location.origin + '/portal#t=' + token;
+  const expires = new Date(expiresAt).toLocaleDateString('en-US', { month:'long', day:'numeric' });
+  const subject = kind === 'invite' ? 'Your Missouri Construction Service portal login' : 'Choose a new password for the Missouri Construction Service portal';
+  const body = [
+    `Hi ${user.name.split(' ')[0]},`, '',
+    kind === 'invite'
+      ? 'You now have a login to the Missouri Construction Service portal. Use this private link to choose your password:'
+      : 'Use this private link to choose a new password for the Missouri Construction Service portal:', '',
+    portalLinkUrl, '',
+    `The link works once and expires on ${expires}. After that, sign in any time at ${location.origin}/portal.`, '',
+    'Thank you,', 'Missouri Construction Service',
+  ].join('\r\n');
+  const q = encodeURIComponent;
+  $('plink-title').textContent = kind === 'invite' ? 'Invite link' : 'Password reset link';
+  $('plink-to').textContent = `Send this to ${user.name} at ${user.email}. It expires ${expires}, and any earlier unused link no longer works.`;
+  $('plink-url').value = portalLinkUrl;
+  $('plink-gmail').href = `https://mail.google.com/mail/?view=cm&fs=1&to=${q(user.email)}&su=${q(subject)}&body=${q(body)}`;
+  $('plink-mailto').href = `mailto:${q(user.email)}?subject=${q(subject)}&body=${q(body)}`;
+  openModal('portal-link-modal');
+}
+
+async function copyPortalLink() {
+  try { await navigator.clipboard.writeText(portalLinkUrl); toast('Link copied.'); }
+  catch { $('plink-url').select(); toast('Press Ctrl+C to copy the link.', 'error'); }
+}
+
+async function togglePortalUser(id) {
+  const u = portalUsers.find(x => x.id === id);
+  try {
+    await api('/api/admin/portal?section=users&id=' + id, { method:'PUT', body:JSON.stringify({ status: u.status === 'disabled' ? 'active' : 'disabled' }) });
+    toast(u.status === 'disabled' ? 'Login turned on.' : 'Login turned off. They are signed out right away.');
+    loadPortal();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function deletePortalUser(id) {
+  const u = portalUsers.find(x => x.id === id);
+  confirmDelete(`Delete the login for ${u ? u.name : 'this person'}? They can no longer sign in. Their employee record and pay history are not touched.`, async () => {
+    try { await api('/api/admin/portal?section=users&id=' + id, { method:'DELETE' }); toast('Login deleted.'); loadPortal(); }
+    catch(e) { toast(e.message, 'error'); }
+  });
+}
+
+async function loadRoles() {
+  const d = await api('/api/admin/portal?section=permissions');
+  const cell = (p, role) => {
+    if (!p.roles.includes(role)) return '<td style="text-align:center;color:#d1d5db">—</td>';
+    if (p.soon) return '<td style="text-align:center"><span class="badge badge-draft">soon</span></td>';
+    return `<td style="text-align:center"><input type="checkbox" ${d.granted[role].includes(p.key) ? 'checked' : ''} onchange="setPermission('${role}','${p.key}',this)"></td>`;
+  };
+  $('perm-tbody').innerHTML = d.catalog.map(p => `<tr>
+    <td>${esc(p.label)}${p.soon ? ' <span class="td-muted">(coming soon)</span>' : ''}</td>
+    ${['employee', 'client', 'vendor'].map(role => cell(p, role)).join('')}
+    <td style="text-align:center">${p.soon ? '—' : '✓'}</td></tr>`).join('');
+}
+
+async function setPermission(role, permission, box) {
+  box.disabled = true;
+  try {
+    await api('/api/admin/portal?section=permissions', { method:'PUT', body:JSON.stringify({ role, permission, allowed: box.checked }) });
+    toast('Saved.');
+  } catch(e) { box.checked = !box.checked; toast(e.message, 'error'); }
+  finally { box.disabled = false; }
+}
+
+async function loadActivity() {
+  const d = await api('/api/admin/portal?section=events');
+  const person = id => portalUsers.find(u => u.id === id);
+  $('activity-tbody').innerHTML = d.events.length ? d.events.map(e => {
+    const about = person(e.userId);
+    return `<tr>
+      <td class="td-muted" style="white-space:nowrap">${esc(new Date(e.createdAt).toLocaleString('en-US'))}</td>
+      <td>${esc(e.actor)}</td>
+      <td>${esc(portalEvents[e.event] || e.event)}${about && about.email !== e.actor ? ' — ' + esc(about.name) : ''}</td>
+      <td class="td-muted">${esc(e.detail || '')}</td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="empty">Nothing yet.</td></tr>';
 }
 
 // ─── Online paperwork ─────────────────────────────────────────
@@ -2414,7 +2698,7 @@ async function openDocsModal(empId) {
   $('docs-modal-title').textContent = 'Documents — '+emp.firstName+' '+emp.lastName;
   $('doc-name').value=''; $('doc-type').value='other';
   $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 10MB';
-  $('docs-tbody').innerHTML='<tr><td colspan="4" style="padding:16px;text-align:center;color:var(--slate)">Loading...</td></tr>';
+  $('docs-tbody').innerHTML='<tr><td colspan="5" style="padding:16px;text-align:center;color:var(--slate)">Loading...</td></tr>';
   openModal('docs-modal');
   await loadDocs(empId);
 }
@@ -2433,11 +2717,12 @@ function renderDocs() {
       <td class="td-bold">${esc(d.documentName)}</td>
       <td><span class="badge badge-orange">${docTypeLabels[d.documentType]||esc(d.documentType)}</span></td>
       <td class="td-muted">${fmtDate(d.uploadedAt)}</td>
+      <td><label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" ${d.sharedWithEmployee ? 'checked' : ''} onchange="shareDoc(${d.id}, this)" /> Shared</label></td>
       <td class="td-actions">
         <a href="${esc(d.fileUrl)}" target="_blank" class="btn btn-ghost btn-sm">⬇ View</a>
         <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteDoc(${d.id})" title="Delete">🗑️</button>
       </td>
-    </tr>`).join('') : '<tr><td colspan="4" class="empty">No documents uploaded yet.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="5" class="empty">No documents uploaded yet.</td></tr>';
 }
 
 function previewDocFile(input) {
@@ -2461,14 +2746,23 @@ async function uploadEmployeeDoc() {
     if (!uploadRes.ok) throw new Error(uploaded.error);
     await api('/api/admin/employees?section=docs',{method:'POST',body:JSON.stringify({
       employee_id:parseInt(empId), document_name:name, document_type:type,
-      file_url:uploaded.url, file_type:file.type,
+      file_url:uploaded.url, file_type:file.type, shared:$('doc-share').checked,
     })});
     toast('Document uploaded!');
     $('doc-name').value=''; $('doc-type').value='other';
-    $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 10MB';
+    $('doc-file-input').value=''; $('doc-file-name').textContent='PDF, JPG, PNG — max 10MB'; $('doc-share').checked=false;
     await loadDocs(empId);
   } catch(e) { toast(e.message,'error'); }
   finally { btn.textContent='Upload Document'; btn.disabled=false; }
+}
+
+async function shareDoc(id, box) {
+  box.disabled = true;
+  try {
+    await api('/api/admin/employees?section=docs&id=' + id, { method:'PUT', body:JSON.stringify({ shared: box.checked }) });
+    toast(box.checked ? 'Now shown in their portal.' : 'Hidden from their portal.');
+  } catch(e) { box.checked = !box.checked; toast(e.message, 'error'); }
+  finally { box.disabled = false; }
 }
 
 function deleteDoc(id) {

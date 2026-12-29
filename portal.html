@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex, nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<title>Portal — Missouri Construction Service</title>
+<link rel="icon" href="/brand/favicon.png"/>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#f3f4f6;color:#0D1B2A;font-size:15px;line-height:1.5}
+  [hidden]{display:none !important}
+  a{color:#D9740B}
+  .center{text-align:center;padding:60px 20px;color:#6b7280}
+
+  /* Sign in, choose a password, bad link */
+  .auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#0D1B2A}
+  .card{background:#fff;border-radius:18px;padding:40px 32px;width:100%;max-width:410px;box-shadow:0 24px 64px rgba(0,0,0,.4)}
+  .brand{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:26px}
+  .brand img{width:56px;height:50px;object-fit:contain;background:#fff;border-radius:8px}
+  .brand b{display:block;font-family:'Playfair Display',Georgia,serif;font-size:16px;line-height:1.1}
+  .brand small{display:block;font-size:10px;color:#F7901E;letter-spacing:1.5px;text-transform:uppercase}
+  h1{font-size:20px;text-align:center;margin-bottom:6px}
+  .sub{font-size:13px;color:#6b7280;text-align:center;margin-bottom:22px}
+  label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
+  input[type=text],input[type=email],input[type=password],input[type=tel]{width:100%;padding:12px 14px;border:1.5px solid #e5e7eb;border-radius:8px;font:inherit;font-size:16px;outline:none}
+  input:focus{border-color:#F7901E;box-shadow:0 0 0 3px rgba(247,144,30,.14)}
+  input[readonly]{background:#f9fafb;color:#6b7280}
+  .btn{display:inline-block;width:100%;background:#F7901E;color:#fff;border:0;border-radius:8px;padding:13px;font:inherit;font-weight:700;cursor:pointer;margin-top:18px;text-align:center;text-decoration:none}
+  .btn:hover{background:#D9740B}
+  .btn:disabled{opacity:.6;cursor:default}
+  .btn.small{width:auto;padding:7px 14px;margin:0;font-size:13px}
+  .btn.ghost{background:#fff;color:#0D1B2A;border:1.5px solid #e5e7eb}
+  .btn.ghost:hover{background:#f9fafb;border-color:#F7901E}
+  .error{background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;border-radius:8px;padding:10px 14px;font-size:13px;margin-top:14px}
+  .ok{background:#ecfdf5;border:1.5px solid #6ee7b7;color:#047857;border-radius:8px;padding:10px 14px;font-size:13px;margin-top:14px}
+  .note{font-size:12px;color:#6b7280;margin-top:14px;text-align:center}
+
+  /* Signed in */
+  .top{background:#0D1B2A;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px}
+  .top img{width:44px;height:40px;object-fit:contain;background:#fff;border-radius:6px}
+  .top .who{margin-left:auto;text-align:right;font-size:13px;line-height:1.3}
+  .top .who small{display:block;color:#F7901E;font-size:11px;text-transform:uppercase;letter-spacing:1px}
+  .top button{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+  nav#tabs{background:#fff;border-bottom:1px solid #e5e7eb;display:flex;gap:4px;padding:0 12px;overflow-x:auto}
+  nav#tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:14px 14px 11px;font:inherit;font-weight:600;font-size:14px;color:#6b7280;cursor:pointer;white-space:nowrap}
+  nav#tabs button.on{color:#0D1B2A;border-bottom-color:#F7901E}
+  #view{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+  .panel{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin-bottom:16px}
+  .panel h2{font-size:17px;margin-bottom:4px}
+  .muted{color:#6b7280;font-size:13px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px}
+  .stat small{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#6b7280}
+  .stat b{display:block;font-size:22px;margin-top:2px}
+  .wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;padding:8px 10px;border-bottom:1px solid #e5e7eb;white-space:nowrap}
+  td{padding:11px 10px;border-bottom:1px solid #f3f4f6;white-space:nowrap}
+  td.num,th.num{text-align:right}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  @media (max-width:560px){.row2{grid-template-columns:1fr}.card{padding:32px 22px}.top .who span{display:none}}
+</style>
+</head>
+<body>
+<div class="center" id="boot">Loading…</div>
+
+<main class="auth" id="login" hidden>
+  <div class="card">
+    <div class="brand"><img src="/brand/logo-mark.png" alt=""><div><b>Missouri Construction</b><small>Portal</small></div></div>
+    <h1>Sign in</h1>
+    <p class="sub">For employees, clients, vendors and staff.</p>
+    <form id="login-form">
+      <label for="email">Email</label>
+      <input type="email" id="email" autocomplete="username" required autofocus>
+      <label for="password">Password</label>
+      <input type="password" id="password" autocomplete="current-password" required>
+      <div class="error" id="login-error" hidden></div>
+      <button class="btn" type="submit" id="login-btn">Sign in</button>
+    </form>
+    <p class="note">Forgot your password, or no login yet? Ask the office for a new link.</p>
+  </div>
+</main>
+
+<main class="auth" id="setpw" hidden>
+  <div class="card">
+    <div class="brand"><img src="/brand/logo-mark.png" alt=""><div><b>Missouri Construction</b><small>Portal</small></div></div>
+    <h1 id="setpw-title">Choose a password</h1>
+    <p class="sub" id="setpw-sub"></p>
+    <form id="setpw-form">
+      <label for="pw1">New password</label>
+      <input type="password" id="pw1" autocomplete="new-password" minlength="10" required>
+      <label for="pw2">Type it again</label>
+      <input type="password" id="pw2" autocomplete="new-password" minlength="10" required>
+      <p class="note" style="text-align:left">At least 10 characters.</p>
+      <div class="error" id="setpw-error" hidden></div>
+      <button class="btn" type="submit" id="setpw-btn">Save password and sign in</button>
+    </form>
+  </div>
+</main>
+
+<main class="auth" id="bad" hidden>
+  <div class="card">
+    <div class="brand"><img src="/brand/logo-mark.png" alt=""><div><b>Missouri Construction</b><small>Portal</small></div></div>
+    <h1>This link isn’t working</h1>
+    <p class="sub" id="bad-text"></p>
+    <a class="btn" href="/portal">Go to sign in</a>
+  </div>
+</main>
+
+<div id="app" hidden>
+  <header class="top">
+    <img src="/brand/logo-mark.png" alt="">
+    <div class="who"><span id="who-name"></span><small id="who-role"></small></div>
+    <button type="button" id="signout">Sign out</button>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="view"></main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const money = n => '$' + Number(n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+// Dates arrive as midnight UTC; show them as that calendar day.
+const day = d => d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—';
+const FORM_NAMES = { w4: 'Federal W-4', mo_w4: 'Missouri MO W-4', w9: 'W-9' };
+
+async function api(action, { method = 'GET', body, query = '' } = {}) {
+  const res = await fetch(`/api/portal?action=${action}${query}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(json.error || 'Something went wrong. Please try again.'); err.status = res.status; throw err; }
+  return json;
+}
+
+function show(id) {
+  for (const s of ['boot', 'login', 'setpw', 'bad', 'app']) $(s).hidden = s !== id;
+}
+function fail(el, message) { el.textContent = message; el.hidden = false; }
+
+// ── Start: an invite or reset link, a signed-in person, or the sign-in form ──
+let user = null;
+let linkToken = '';
+
+(async function start() {
+  linkToken = new URLSearchParams(location.hash.slice(1)).get('t') || '';
+  if (linkToken) {
+    try {
+      const info = await api('link-info', { method: 'POST', body: { token: linkToken } });
+      $('setpw-title').textContent = info.kind === 'invite' ? `Welcome, ${info.name.split(' ')[0]}` : 'Choose a new password';
+      $('setpw-sub').textContent = `For ${info.email}`;
+      return show('setpw');
+    } catch (err) {
+      $('bad-text').textContent = err.message;
+      return show('bad');
+    }
+  }
+  try {
+    user = (await api('me')).user;
+  } catch {
+    return show('login');
+  }
+  enter();
+})();
+
+// ── Sign in ──────────────────────────────────────────────────────────────────
+$('login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('login-error').hidden = true;
+  $('login-btn').disabled = true;
+  try {
+    const out = await api('login', { method: 'POST', body: { email: $('email').value, password: $('password').value } });
+    if (out.next !== '/portal') return (location.href = out.next);
+    user = out.user;
+    $('password').value = '';
+    enter();
+  } catch (err) {
+    fail($('login-error'), err.message);
+  } finally {
+    $('login-btn').disabled = false;
+  }
+});
+
+$('setpw-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('setpw-error').hidden = true;
+  if ($('pw1').value !== $('pw2').value) return fail($('setpw-error'), 'The two passwords don’t match.');
+  $('setpw-btn').disabled = true;
+  try {
+    const out = await api('set-password', { method: 'POST', body: { token: linkToken, password: $('pw1').value } });
+    history.replaceState(null, '', '/portal');
+    if (out.next !== '/portal') return (location.href = out.next);
+    user = out.user;
+    $('pw1').value = $('pw2').value = '';
+    enter();
+  } catch (err) {
+    if (err.status === 410) { $('bad-text').textContent = err.message; return show('bad'); }
+    fail($('setpw-error'), err.message);
+  } finally {
+    $('setpw-btn').disabled = false;
+  }
+});
+
+$('signout').addEventListener('click', async () => {
+  await api('logout', { method: 'POST' }).catch(() => {});
+  user = null;
+  show('login');
+});
+
+// ── The signed-in screens ────────────────────────────────────────────────────
+const TABS = [
+  { id: 'home',      label: 'Welcome',    show: u => !['paystubs.view_own', 'paperwork.view_own', 'documents.view_own'].some(p => u.permissions.includes(p)), render: renderHome },
+  { id: 'stubs',     label: 'Pay stubs',  perm: 'paystubs.view_own',  render: renderStubs },
+  { id: 'paperwork', label: 'Paperwork',  perm: 'paperwork.view_own', render: renderPaperwork },
+  { id: 'docs',      label: 'Documents',  perm: 'documents.view_own', render: renderDocs },
+  { id: 'details',   label: 'My details', perm: 'profile.edit_own',   render: renderDetails },
+  { id: 'password',  label: 'Password',   render: renderPassword },
+];
+
+function enter() {
+  if (user.role === 'admin') return (location.href = '/admin');
+  $('who-name').textContent = user.name;
+  $('who-role').textContent = user.roleLabel;
+  const tabs = TABS.filter(t => (t.perm ? user.permissions.includes(t.perm) : t.show ? t.show(user) : true));
+  $('tabs').innerHTML = tabs.map(t => `<button type="button" data-tab="${t.id}">${esc(t.label)}</button>`).join('');
+  for (const button of $('tabs').children) button.addEventListener('click', () => open(tabs.find(t => t.id === button.dataset.tab)));
+  show('app');
+  open(tabs[0]);
+}
+
+async function open(tab) {
+  for (const button of $('tabs').children) button.classList.toggle('on', button.dataset.tab === tab.id);
+  $('view').innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    await tab.render($('view'));
+  } catch (err) {
+    if (err.status === 401) { user = null; return show('login'); }
+    $('view').innerHTML = `<div class="error">${esc(err.message)}</div>`;
+  }
+}
+
+function renderHome(view) {
+  view.innerHTML = `<div class="panel"><h2>Welcome, ${esc(user.name.split(' ')[0])}</h2>
+    <p class="muted" style="margin-top:6px">Your ${esc(user.roleLabel.toLowerCase())} login is ready. More is being added to this portal, and the office will let you know when there is something for you here. You can update your details and password any time.</p></div>`;
+}
+
+async function renderStubs(view) {
+  const data = await api('paystubs');
+  if (!data.linked) { view.innerHTML = '<div class="panel"><p class="muted">Your login isn’t linked to your employee record yet. Please ask the office.</p></div>'; return; }
+  const y = data.ytd;
+  view.innerHTML = `
+    <div class="cards">
+      <div class="stat"><small>Gross pay ${y.year}</small><b>${money(y.gross)}</b></div>
+      <div class="stat"><small>Taken out ${y.year}</small><b>${money(y.deductions)}</b></div>
+      <div class="stat"><small>Take-home ${y.year}</small><b>${money(y.net)}</b></div>
+    </div>
+    <div class="panel"><h2>Your pay stubs</h2><p class="muted">Open a stub to see the details and print it.</p>
+      <div class="wrap" style="margin-top:10px"><table>
+        <thead><tr><th>Pay period</th><th>Paid</th><th class="num">Gross</th><th class="num">Taken out</th><th class="num">Net pay</th><th>Check</th><th></th></tr></thead>
+        <tbody>${data.records.map(r => `<tr>
+          <td>${day(r.periodStart)} – ${day(r.periodEnd)}</td><td>${day(r.paymentDate)}</td>
+          <td class="num">${money(r.grossPay)}</td><td class="num">${money(r.deductions)}</td><td class="num"><b>${money(r.netPay)}</b></td>
+          <td>${esc(r.checkNumber || '—')}</td>
+          <td><a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=stub&id=${r.id}">View stub</a></td></tr>`).join('')
+          || '<tr><td colspan="7" class="muted">No pay stubs yet.</td></tr>'}</tbody></table></div></div>`;
+}
+
+async function renderPaperwork(view) {
+  const data = await api('paperwork');
+  view.innerHTML = `<div class="panel"><h2>Your signed paperwork</h2>
+    <p class="muted">These are the tax forms you signed online. Your full Social Security number is never shown here. To change your withholding, ask the office for a new paperwork link.</p>
+    <div class="wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Form</th><th>Form year</th><th>Signed</th><th>ID number</th></tr></thead>
+      <tbody>${(data.forms || []).map(f => `<tr><td>${esc(FORM_NAMES[f.formType] || f.formType)}</td><td>${f.taxYear}</td><td>${day(f.signedAt)}</td><td>ending ${esc(f.tinLast4)}</td></tr>`).join('')
+        || '<tr><td colspan="4" class="muted">Nothing signed yet.</td></tr>'}</tbody></table></div></div>`;
+}
+
+async function renderDocs(view) {
+  const data = await api('documents');
+  view.innerHTML = `<div class="panel"><h2>Documents for you</h2><p class="muted">Files the office has shared with you.</p>
+    <div class="wrap" style="margin-top:10px"><table>
+      <thead><tr><th>Document</th><th>Added</th><th></th></tr></thead>
+      <tbody>${(data.documents || []).map(d => `<tr><td>${esc(d.name)}</td><td>${day(d.uploadedAt)}</td>
+        <td><a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=file&id=${d.id}">Open</a></td></tr>`).join('')
+        || '<tr><td colspan="3" class="muted">Nothing has been shared with you yet.</td></tr>'}</tbody></table></div></div>`;
+}
+
+async function renderDetails(view) {
+  const p = await api('profile');
+  const employee = p.kind === 'employee';
+  view.innerHTML = `<div class="panel"><h2>My details</h2>
+    <p class="muted">${employee ? 'Keep your contact details and emergency contact up to date.' : 'Keep your details up to date.'}</p>
+    <form id="details-form">
+      <div class="row2">
+        <div><label>Name</label><input type="text" id="d-name" value="${esc(p.name)}" ${employee ? 'readonly' : 'required'}></div>
+        <div><label>Email (your sign-in)</label><input type="email" value="${esc(p.email)}" readonly></div>
+      </div>
+      <label for="d-phone">Phone</label><input type="tel" id="d-phone" value="${esc(p.phone)}" maxlength="30">
+      ${employee ? `
+        <label for="d-address">Home address</label><input type="text" id="d-address" value="${esc(p.address)}" maxlength="200">
+        <div class="row2">
+          <div><label for="d-ec">Emergency contact</label><input type="text" id="d-ec" value="${esc(p.emergencyContact)}" maxlength="80"></div>
+          <div><label for="d-ecp">Emergency contact phone</label><input type="tel" id="d-ecp" value="${esc(p.emergencyPhone)}" maxlength="30"></div>
+        </div>` : ''}
+      <div id="d-msg" hidden></div>
+      <button class="btn small" type="submit" style="margin-top:16px">Save</button>
+    </form></div>`;
+  $('details-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const body = { phone: $('d-phone').value };
+    if (employee) Object.assign(body, { address: $('d-address').value, emergencyContact: $('d-ec').value, emergencyPhone: $('d-ecp').value });
+    else body.name = $('d-name').value;
+    const msg = $('d-msg');
+    try {
+      const saved = await api('profile', { method: 'PUT', body });
+      if (!employee) { user.name = saved.name; $('who-name').textContent = saved.name; }
+      msg.className = 'ok'; msg.textContent = 'Saved.';
+    } catch (err) { msg.className = 'error'; msg.textContent = err.message; }
+    msg.hidden = false;
+  });
+}
+
+function renderPassword(view) {
+  view.innerHTML = `<div class="panel"><h2>Change password</h2>
+    <form id="pw-form" style="max-width:380px">
+      <label for="p-cur">Current password</label><input type="password" id="p-cur" autocomplete="current-password" required>
+      <label for="p-new">New password</label><input type="password" id="p-new" autocomplete="new-password" minlength="10" required>
+      <label for="p-new2">New password again</label><input type="password" id="p-new2" autocomplete="new-password" minlength="10" required>
+      <p class="note" style="text-align:left">At least 10 characters.</p>
+      <div id="p-msg" hidden></div>
+      <button class="btn small" type="submit" style="margin-top:16px">Change password</button>
+    </form></div>`;
+  $('pw-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('p-msg');
+    msg.hidden = false;
+    if ($('p-new').value !== $('p-new2').value) { msg.className = 'error'; msg.textContent = 'The two new passwords don’t match.'; return; }
+    try {
+      await api('change-password', { method: 'POST', body: { current: $('p-cur').value, next: $('p-new').value } });
+      msg.className = 'ok'; msg.textContent = 'Your password was changed.';
+      $('pw-form').reset();
+    } catch (err) { msg.className = 'error'; msg.textContent = err.message; }
+  });
+}
+</script>
+</body>
+</html>

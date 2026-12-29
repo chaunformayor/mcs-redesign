@@ -146,7 +146,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const { employee_id: empId, document_name, document_type, file_url, file_type } = req.body
+      const { employee_id: empId, document_name, document_type, file_url, file_type, shared } = req.body
       if (!empId || !document_name || !file_url) return res.status(400).json({ error: 'Missing required fields' })
       const doc = await prisma.employeeDocument.create({
         data: {
@@ -155,9 +155,17 @@ export default async function handler(req, res) {
           documentType: document_type || 'other',
           fileUrl:      file_url,
           fileType:     file_type || null,
+          sharedWithEmployee: shared === true,
         },
       })
       return res.status(201).json({ document: doc })
+    }
+
+    // Turn "share with the employee" (visible in their portal) on or off.
+    if (req.method === 'PUT') {
+      if (!id) return res.status(400).json({ error: 'id required' })
+      const doc = await prisma.employeeDocument.update({ where: { id: parseInt(id) }, data: { sharedWithEmployee: req.body?.shared === true } })
+      return res.json({ document: doc })
     }
 
     if (req.method === 'DELETE') {

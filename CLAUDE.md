@@ -47,6 +47,7 @@ Chaun — St. Louis-based real estate investor and contractor, 25+ years experie
 
 | `emergency.html` | `/emergency` | Call button, plus a short request form with an optional photo. The form shows only when `BREVO_API_KEY` is set. |
 | `site.js` | `/site.js` | Phone menu and call bar on the public pages (the only `.js` file served) |
+| `portal.html` | `/portal` (invite and reset links are `/portal#t=…`) | Sign-in for employees, clients and vendors (admins are sent on to `/admin`). Employees see their own pay stubs and year-to-date pay, signed paperwork (SSN hidden), documents the office shared, and their details. Clients and vendors get a welcome page, their details and password for now. |
 | `onboard.html` | `/onboard#t=…` | Public new-hire paperwork from an emailed one-time link: personal info + W-4 and MO W-4 (W-2), or W-9 (1099). Year-specific amounts and wording live here and at the top of `api/onboard.js`; update both for the 2027 W-4. |
 
 ## API Endpoints
@@ -66,11 +67,13 @@ Chaun — St. Louis-based real estate investor and contractor, 25+ years experie
 | `api/admin/upload.js` | `/api/admin/upload` | Image upload to Vercel Blob; employee documents go encrypted into the database instead (never Blob, whose links are public) |
 | `api/admin/employees.js` | `/api/admin/employees?section=` | HR: employees, `payroll`, `docs`, `file`, `invite`, `onboarding`, `forms`, `reveal`, `schedule` (two-week pay periods, checks printed the Thursday after a period ends; check numbers) |
 | `api/onboard.js` | `/api/onboard` | Public new-hire paperwork (the invite token is the credential) |
+| `api/portal.js` | `/api/portal?action=` | Portal: `login`, `logout`, `me`, `link-info`, `set-password`, `change-password`, `profile`, `paystubs`, `stub`, `paperwork`, `documents`, `file`. Every read is limited to the signed-in person's own employee record. |
+| `api/admin/portal.js` | `/api/admin/portal?section=` | Admin: `users` (list, edit, turn off, delete), `invite`, `link` (new invite or reset link), `permissions` (what each role may do), `events` (activity log) |
 
 **Important:** The [id].js pattern is NOT used. All single-item operations use `?id=` query params on the parent file (e.g. `/api/admin/blog?id=5`).
 
 ## Database (Neon Postgres)
-Tables: `inquiries`, `quote_requests`, `blog_posts`, `projects`, `project_images`, `testimonials`, `site_settings`, and for HR `employees`, `payroll_records`, `employee_documents` (`seed-hr-tables.sql`), `onboarding_invites`, `tax_forms`, `employee_files` (`seed-onboarding-tables.sql`). Emergency photos are in `request_photos` (created by `lib/photos.js` on first use). `payroll_records.check_number` comes from `seed-check-numbers.sql`.
+Tables: `inquiries`, `quote_requests`, `blog_posts`, `projects`, `project_images`, `testimonials`, `site_settings`, and for HR `employees`, `payroll_records`, `employee_documents` (`seed-hr-tables.sql`), `onboarding_invites`, `tax_forms`, `employee_files` (`seed-onboarding-tables.sql`). Emergency photos are in `request_photos` (created by `lib/photos.js` on first use). `payroll_records.check_number` comes from `seed-check-numbers.sql`. Portal: `portal_users`, `portal_tokens`, `role_permissions`, `portal_events` and `employee_documents.shared_with_employee` (`seed-portal-tables.sql`).
 
 Schema: `prisma/schema.prisma`
 Seed: `prisma/seed.js` (run once to insert default site settings)
@@ -90,6 +93,8 @@ STAGING               Set to 1 only on the staging copy (`/opt/web/env/mcs-stagi
 ```
 
 ## Key Decisions
+- **Portal roles and permissions** (`lib/portal.js`): four fixed roles (admin, employee, client, vendor). Admins can do everything. What the other roles may do is rows in `role_permissions`, edited in Admin > Portal logins > Roles & permissions; the list of permissions is `PERMISSIONS` in `lib/portal.js` (add a permission there and check it with `requirePortal(req, res, 'key')`). Permissions marked `soon` aren't checked anywhere yet. People get in with a one-time emailed link (`portal_tokens`, only the hash is stored), passwords are scrypt-hashed, accounts lock for 15 minutes after 8 wrong tries, and sessions (`mcs_portal` cookie, 12 hours) are checked against the database on every request. A portal admin also gets a normal `mcs_admin` session tied to their account (`uid` claim), which stops working the moment the account is turned off or its role changes. The owner's shared admin password still works as before.
+- **Employees only see their own records**: portal endpoints use the signed-in user's linked `employeeId`, never an id from the browser.
 - **Payroll withholding is computed in `admin.html`** (`TAX_TABLES`): federal from IRS Pub. 15-T and Missouri from the DOR formula, using each employee's signed W-4s, two-week pay only. Has 2026 and 2027; add the next year from the new publications (no table = fields left blank).
 - **No [id].js files** — consolidated into parent files with `?id=` to stay under the 12-function Hobby plan limit
 - **Prisma `token` passed explicitly** to `put()` in upload.js to avoid "access denied" errors

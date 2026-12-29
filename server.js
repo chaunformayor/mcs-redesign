@@ -41,6 +41,10 @@ app.post('/api/admin/auth', limit(5, 15, 'Too many login attempts. Try again in 
 app.post(['/api/inquiries', '/api/quotes'], limit(10, 15, 'Too many submissions. Please try again later.'))
 app.post('/api/public', limit(5, 15, 'Too many submissions. Please try again later.'))
 app.post('/api/onboard', limit(40, 15, 'Too many attempts. Please try again in 15 minutes.'))
+// Portal sign-in and invite/reset links: 10 tries per 15 minutes per visitor (the rest of the portal is covered by the general limit).
+const portalLimit = limit(10, 15, 'Too many attempts. Please try again in 15 minutes.')
+app.post('/api/portal', (req, res, next) =>
+  ['login', 'set-password', 'link-info'].includes(req.query.action) ? portalLimit(req, res, next) : next())
 app.use('/api', limit(300, 15, 'Too many requests. Please try again later.'))
 
 // ── API: api/<path>.js answers /api/<path> ───────────────────────────────────
