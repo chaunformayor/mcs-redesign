@@ -11,6 +11,7 @@ import rateLimit from 'express-rate-limit'
 import { existsSync, statSync, readdirSync, readFileSync } from 'node:fs'
 import { join, dirname, extname, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseCookies, verifyAdminToken } from './lib/auth.js'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT) || 3000
@@ -84,6 +85,11 @@ function publicFile(urlPath) {
 
 const REWRITES = { '/admin': '/admin.html', '/admin-login': '/admin-login.html', '/careers': '/careers.html' }
 
+// Pages with internal information: nothing is sent without a signed-in admin. A check inside the
+// page is too late, because the whole file has already been delivered by then. The list names
+// files, not addresses, so every spelling of an address is covered.
+const ADMIN_ONLY = new Set(['estimator.html'])
+
 // The one script the pages share. Other .js files stay private.
 app.get('/site.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(join(ROOT, 'site.js')))
 
@@ -104,11 +110,18 @@ app.get('*', (req, res, next) => {
   for (const c of candidates) {
     const file = publicFile(c)
     if (file) {
-      if (extname(file) === '.html') {
-        res.set('Cache-Control', 'no-cache')
-        if (STAGING) return res.type('html').send(stagingPage(file))
-      } else if (c.startsWith('/portfolio-photos/')) res.set('Cache-Control', 'public, max-age=604800')
-      return res.sendFile(file)
+      const adminOnly = ADMIN_ONLY.has(relative(ROOT, file).toLowerCase())
+      const send = () => {
+        if (extname(file) === '.html') {
+          res.set('Cache-Control', adminOnly ? 'private, no-store' : 'no-cache')
+          if (STAGING) return res.type('html').send(stagingPage(file))
+        } else if (c.startsWith('/portfolio-photos/')) res.set('Cache-Control', 'public, max-age=604800')
+        return res.sendFile(file)
+      }
+      if (!adminOnly) return send()
+      return verifyAdminToken(parseCookies(req).mcs_admin)
+        .then(admin => (admin ? send() : res.set('Cache-Control', 'no-store').redirect(302, '/admin-login')))
+        .catch(next)
     }
   }
   next()
