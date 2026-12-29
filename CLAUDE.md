@@ -13,21 +13,23 @@ Chaun — St. Louis-based real estate investor and contractor, 25+ years experie
 - **GitHub:** github.com/chaunformayor/mcs-redesign
 - **Deployed on (since 2026-11-26):** the Oracle "web" server, as the Docker container `mcs`. Every push to `main` is live about 1–2 minutes later (the server checks GitHub every 2 minutes, rebuilds, health-checks `/healthz`, and rolls back on failure). Server setup, settings and backups are documented in the private `oracle-servers` repo (`web/`).
 - **Before that:** Vercel (team: chauns-projects, project `mcs-redesign`). The domain no longer points to it, its builds had been failing since the API grew past 12 functions, and `vercel.json` now turns its Git builds off.
-- **Local path:** `C:\Users\demet\mcs-redesign\`
+- **Local folders:** `C:\Users\demet\mcs-redesign\` is the main checkout. Other Claude sessions share it (some push straight to `main`), so never switch its branch. Work in your own git worktree instead; `C:\Users\demet\mcs-staging` (branch `staging`) and `C:\Users\demet\mcs-portal` (branch `portal`, pushed to `staging`) already exist. Server files (compose, Caddy, deploy list, helper scripts) are in the private `oracle-servers` repo at `C:\Users\demet\oracle-servers\web\`.
 
 ## Workflow: test on staging first, then go live
-- `main` is the live site. Every push to it is live in 1–2 minutes, so don't push untested work there.
-- `staging` is a separate copy of the site at **https://staging.missouriconstructionservice.com** (until its DNS exists: https://mcs-staging.163-192-102-55.sslip.io). It runs the `staging` branch in the container `mcs-staging` with its own database (`mcs-staging-db`), its own admin login and encryption key, made-up HR data, and a copy of the public site content (blog, projects, testimonials). It has no email (Brevo), no Blob photo storage and no live data. Every page shows an orange STAGING badge.
-- To change the site: work on the `staging` branch in its own checkout (`git worktree add ../mcs-staging staging`, so the shared main checkout isn't disturbed), push it, wait about 2 minutes, and test at the staging address. Only after the owner has seen it and says to go live: update `staging` from `main`, then `git push origin staging:main`.
-- Database changes (a new SQL file): run it on staging first with `web/host/mcs-run-sql.sh staging <file.sql>` (oracle-servers repo), test, then run it on live (`live`) just before merging to `main`.
-- Staging's deploy takes the same path as live: the server checks GitHub every 2 minutes, rebuilds, health-checks and rolls back on failure.
+- `main` is the live site. Every push to it is live in 1–2 minutes, so nothing goes there until the owner has seen it on staging and says to go live.
+- `staging` is a separate copy of the site at **https://mcs-staging.163-192-102-55.sslip.io** (the tidier `staging.missouriconstructionservice.com` needs an A record at IONOS that hasn't been added yet; ask the owner first). The container `mcs-staging` runs the `staging` branch with its own Postgres (`mcs-staging-db`), its own admin password, JWT secret and encryption key, a read-only copy of live's public content (blog, projects, testimonials, contact settings), two made-up employees, a pay schedule with check numbers from 9000001, and no email (Brevo), no Blob photo storage and no live data. Every page has an orange STAGING badge, search engines are told to stay out, and it is neither monitored nor backed up. The staging admin password is saved on the owner's PC (the private oracle-servers README says where); never put it in chat or in this repo.
+- To change the site: work in your own git worktree on a branch made from `staging` (`git worktree add ../mcs-<name> -b <name> origin/staging`). Fetch, merge `origin/staging` if it moved, then push your branch to staging (`git push origin <name>:refs/heads/staging`). Wait about 2 minutes (the server checks GitHub every 2 minutes, builds, health-checks and rolls back on failure) and test at the staging address.
+- Going live happens only when the owner says so: fetch; if `main` moved, merge it into `staging` and retest; run any new SQL on live; then `git push origin staging:refs/heads/main`; check the live site after about 2 minutes.
+- Database changes (a SQL file): `web/host/mcs-run-sql.sh staging <file.sql>` (oracle-servers repo), test, then `... live <file.sql>` just before the merge. Always before the code that needs it.
+- `web/host/mcs-staging-refresh.sh` re-copies live's public content to staging. Never copy customer, applicant, employee, payroll or login data.
+- Tests: `web/host/mcs-portal-test.sh` runs `tests/portal-staging.mjs` (about 70 checks of the portal against the real staging server; it refuses to run anywhere but staging and removes what it makes). `node tests/portal-unit.mjs` runs the offline checks (passwords, the permission list, the pay stub page).
 
 ## Stack
 - **Frontend:** Plain HTML/CSS/JS — no framework
 - **Backend:** `server.js` (Express) runs the same `api/*.js` handlers Vercel used to run, at the same URLs, serves the pages with clean URLs, and serves only page and image files (never code or notes). It also limits attempts: admin login 5 per 15 min, forms 10 per 15 min.
 - **Database:** Neon Postgres (serverless PostgreSQL, free tier). Neon org "MISSOURI CONSTRUCTION SERVICE", project `cold-meadow-76612804`.
 - **ORM:** Prisma 5 — schema at `prisma/schema.prisma`
-- **Auth:** JWT (via `jose`) in httpOnly cookies — `lib/auth.js`
+- **Auth:** JWT (via `jose`) in httpOnly cookies: the admin session in `lib/auth.js` (shared admin password, or a portal admin's own login), portal sessions in `lib/portal.js`
 - **Image uploads:** Vercel Blob (`@vercel/blob`) + formidable for multipart parsing
 - **Styling:** `shared.css` used across all pages
 
@@ -92,6 +94,13 @@ PII_ENCRYPTION_KEY    32 random bytes, base64. Encrypts SSNs, EINs and employee 
 STAGING               Set to 1 only on the staging copy (`/opt/web/env/mcs-staging.env`): shows the STAGING badge.
 ```
 
+## HR, payroll and the portal: how it fits together
+- **Employees** (Admin > Employees): W-2 employees and 1099 contractors, payroll entries, private documents, signed tax forms, and online new-hire paperwork (an emailed one-time link to `/onboard`: personal info plus W-4 and MO W-4, or W-9). SSNs and EINs are encrypted with `PII_ENCRYPTION_KEY`; documents are stored encrypted in the database, never on public Blob links.
+- **Pay schedule** (Admin > Employees > Pay periods): two-week periods counted from a first day (live: Monday 2026-11-23); checks are printed the Thursday after a period ends; check numbers run in order from the first check number (live: 2026158996, staging: 9000001) and a repeated number is refused. Stored in `site_settings` (`pay_period_anchor`, `first_check_number`). A pay entry shows the full standard period even for someone hired mid-period.
+- **Withholding** is figured on each pay entry from the employee's signed W-4s (`TAX_TABLES` in `admin.html`, 2026 and 2027; single with no adjustments if none is on file). Federal uses the IRS Pub. 15-T percentage method; Missouri uses the Department of Revenue formula, rounded to whole dollars.
+- **Pay stubs** are built in two places that must stay identical: `printPayStub` in `admin.html` (admin) and `lib/paystub.js` (portal). They matched exactly on 2026-12-29 (same title, styling and text).
+- **Portal** (`/portal`): roles admin, employee, client and vendor; see Key Decisions. People are invited with an emailed one-time link (Gmail and mail-app buttons in admin; the site itself sends no email). There is no self-service "forgot password": an admin makes a reset link (Portal logins > Link).
+
 ## Key Decisions
 - **Portal roles and permissions** (`lib/portal.js`): four fixed roles (admin, employee, client, vendor). Admins can do everything. What the other roles may do is rows in `role_permissions`, edited in Admin > Portal logins > Roles & permissions; the list of permissions is `PERMISSIONS` in `lib/portal.js` (add a permission there and check it with `requirePortal(req, res, 'key')`). Permissions marked `soon` aren't checked anywhere yet. People get in with a one-time emailed link (`portal_tokens`, only the hash is stored), passwords are scrypt-hashed, accounts lock for 15 minutes after 8 wrong tries, and sessions (`mcs_portal` cookie, 12 hours) are checked against the database on every request. A portal admin also gets a normal `mcs_admin` session tied to their account (`uid` claim), which stops working the moment the account is turned off or its role changes. The owner's shared admin password still works as before.
 - **Employees only see their own records**: portal endpoints use the signed-in user's linked `employeeId`, never an id from the browser.
@@ -103,9 +112,14 @@ STAGING               Set to 1 only on the staging copy (`/opt/web/env/mcs-stagi
 - **`outputDirectory: "."` in vercel.json** — tells Vercel static files are in the project root
 - **JWT in httpOnly cookies** — stateless auth that works across serverless invocations
 
-## What's Next (suggested)
-1. Email notifications when new inquiry/quote arrives (Resend API, free)
-2. Pull live testimonials onto homepage from DB
-3. Pull latest blog posts onto homepage from DB
-4. Wire homepage contact/quote forms to API if not already done
-5. SEO meta descriptions on blog post pages
+## Status and open items (as of 2026-12-29)
+**Live (`main`):** the public site (new logo, emergency page, Brevo request alerts), HR, payroll with pay periods, check numbers and automatic withholding, online new-hire paperwork.
+**On `staging` only, not live:** the staging workflow, badge and Vercel-builds-off change; the estimator page now needs an admin sign-in before it is even sent (another session); and the portal (`seed-portal-tables.sql` has been run on staging only).
+**To put those live, once the owner says so:** fetch; if `main` moved, merge it into `staging` and retest; run `web/host/mcs-run-sql.sh live seed-portal-tables.sql`; `git push origin staging:refs/heads/main`; check live after about 2 minutes.
+
+Open items:
+1. **Portal for clients and vendors.** They can sign in but only see a welcome page, their details and a password change. Ask the owner what each should see (clients: projects, estimates, invoices; vendors: jobs and purchase orders, invoice and W-9 or insurance upload). The permissions marked `soon` in `lib/portal.js` are placeholders.
+2. **Staging address.** Add the IONOS A record for `staging.missouriconstructionservice.com` (to the web server's address; ask the owner first), then a Caddy block in the oracle-servers `web/caddy/Caddyfile` (copy the sslip.io block) and update the addresses in this file.
+3. **Portal extras if asked:** self-service forgot-password by email (a Brevo key exists on live; it needs a sender Brevo accepts), permissions for one person rather than a whole role, narrower admin roles.
+4. **Payroll upkeep:** each new hire's MO W-4 copy goes to the state within 20 days of hire. Update `onboard.html` and `api/onboard.js` when the IRS releases the 2027 W-4. Add 2028 tables to `TAX_TABLES` before the first 2028 pay date.
+5. **Server housekeeping:** the web server's disk was 86% full on 2026-12-25. Trim Docker's build cache now and then: `sudo docker builder prune -f --filter until=168h`.
