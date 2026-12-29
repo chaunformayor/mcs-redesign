@@ -66,6 +66,7 @@ SELECT v.role, v.permission FROM (VALUES
   ('employee', 'documents.view_own'),
   ('employee', 'profile.edit_own'),
   ('client',   'profile.edit_own'),
+  ('client',   'invoices.view_own'),
   ('vendor',   'profile.edit_own')
 ) AS v(role, permission)
 WHERE NOT EXISTS (SELECT 1 FROM role_permissions);

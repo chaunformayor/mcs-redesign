@@ -103,7 +103,12 @@ check('empty optional job fields become null', (({ vendorId, poNumber, address, 
 
 const live = ['jobs.view_own', 'invoices.submit', 'vendor_docs.manage_own']
 check('the three vendor permissions are live and vendor-only', live.every(k => { const p = PERMISSIONS.find(x => x.key === k); return p && !p.soon && p.roles.join() === 'vendor' }))
-check('the client permissions are still "soon"', ['projects.view_own', 'invoices.view_own'].every(k => PERMISSIONS.find(p => p.key === k)?.soon))
+check('client projects are still "soon", client quotes and invoices are live', PERMISSIONS.find(p => p.key === 'projects.view_own')?.soon === true
+  && PERMISSIONS.find(p => p.key === 'invoices.view_own')?.soon !== true && PERMISSIONS.find(p => p.key === 'invoices.view_own')?.roles.join() === 'client')
+const { publicUser, CLIENT_PORTAL_URL } = await import(`${root}/lib/portal.js`)
+const asClient = permissions => publicUser({ name: 'C', email: 'c@example.com', phone: null, role: 'client', employeeId: null, permissions: new Set(permissions) })
+check('a client with the invoices permission gets the billing portal address (https)', asClient(['invoices.view_own']).clientPortalUrl === CLIENT_PORTAL_URL && /^https:\/\/.+\/my$/.test(CLIENT_PORTAL_URL))
+check('a client without it gets no address', asClient(['profile.edit_own']).clientPortalUrl === null)
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed')
 process.exit(failed ? 1 : 0)

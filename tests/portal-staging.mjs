@@ -20,7 +20,7 @@ const { encryptText } = await import('/app/lib/pii.js')
 // run, so the sign-in attempt limit (10 per 15 minutes per visitor) never leaks between groups or runs.
 const RUN = 100 + Math.floor(Math.random() * 150)
 const ip = (group, n) => `10.${RUN}.${group}.${n}`
-const TEST_EMAILS = ['worker.test@example.com', 'admin.test@example.com', 'vendor.a.test@example.com', 'vendor.b.test@example.com']
+const TEST_EMAILS = ['worker.test@example.com', 'admin.test@example.com', 'vendor.a.test@example.com', 'vendor.b.test@example.com', 'client.test@example.com']
 const VENDOR_PERMISSIONS = ['jobs.view_own', 'invoices.submit', 'vendor_docs.manage_own']
 
 let failed = 0, n = 0
@@ -59,7 +59,7 @@ async function cleanUp() {
       OR: [{ userId: { in: users.map(u => u.id) } }, { actor: { in: TEST_EMAILS } }, { actor: { startsWith: 'nobody' } }, { event: { in: ['permission_changed', 'user_deleted', 'job_created', 'job_updated', 'job_deleted', 'invoice_approved', 'invoice_rejected', 'invoice_paid', 'invoice_reopened', 'invoice_deleted', 'vendor_doc_deleted'] } }],
     },
   })
-  const defaults = [['employee', 'paystubs.view_own'], ...VENDOR_PERMISSIONS.map(permission => ['vendor', permission])]
+  const defaults = [['employee', 'paystubs.view_own'], ['client', 'invoices.view_own'], ...VENDOR_PERMISSIONS.map(permission => ['vendor', permission])]
   for (const [role, permission] of defaults) {
     await prisma.rolePermission.upsert({ where: { role_permission: { role, permission } }, update: {}, create: { role, permission } })
   }
@@ -388,6 +388,19 @@ try {
   check('one visitor can upload 40 times per 15 minutes', blocked === 3, `${blocked} blocked`)
   const vendorEvents = (await adminApi('GET', `/api/admin/portal?section=events&user_id=${vA.id}`)).data.events.map(e => e.event)
   check('the activity log recorded the vendor’s uploads and invoices and the office’s decisions', ['vendor_doc_uploaded', 'invoice_submitted', 'invoice_withdrawn', 'invoice_rejected', 'invoice_approved', 'invoice_paid', 'invoice_reopened', 'invoice_deleted', 'job_created', 'job_updated'].every(e => vendorEvents.includes(e)), vendorEvents.join())
+
+  // ── Clients: a doorway to the billing portal (Odoo) ──────────────────────────
+  const clientInvite = (await invite({ name: 'Portal Test Client', email: 'client.test@example.com', role: 'client' })).data
+  const clientSet = await call('POST', '/api/portal?action=set-password', { body: { token: clientInvite.token, password: 'client-test-password-1' }, from: ip(75, 1) })
+  const client = { cookie: jar(clientSet.cookies), ip: ip(75, 2) }
+  const clientMe = (await as(client, 'GET', '/api/portal?action=me')).data.user
+  check('a new client starts with the billing link and their details', clientMe?.role === 'client' && clientMe.permissions.includes('invoices.view_own') && clientMe.permissions.includes('profile.edit_own') && clientMe.permissions.length === 2, JSON.stringify(clientMe?.permissions))
+  check('the client is given the billing portal address, over https', /^https:\/\/.+\/my$/.test(clientMe?.clientPortalUrl ?? ''), String(clientMe?.clientPortalUrl))
+  check('a client can’t open employee or vendor screens',
+    (await Promise.all(['paystubs', 'jobs', 'invoices', 'vendor-docs'].map(a => as(client, 'GET', `/api/portal?action=${a}`)))).every(r => r.status === 403))
+  check('turning the billing link off removes the address at once', (await perm('client', 'invoices.view_own', false)).status === 200 && (await as(client, 'GET', '/api/portal?action=me')).data.user.clientPortalUrl === null)
+  await perm('client', 'invoices.view_own', true)
+  check('the billing link permission is for clients only', (await perm('vendor', 'invoices.view_own', true)).status === 400 && (await perm('employee', 'invoices.view_own', true)).status === 400)
 } catch (err) {
   failed++
   console.log('FAIL the test stopped early:', err.message)

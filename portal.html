@@ -234,7 +234,7 @@ $('signout').addEventListener('click', async () => {
 });
 
 // ── The signed-in screens ────────────────────────────────────────────────────
-const WITH_CONTENT = ['paystubs.view_own', 'paperwork.view_own', 'documents.view_own', 'jobs.view_own', 'invoices.submit', 'vendor_docs.manage_own'];
+const WITH_CONTENT = ['paystubs.view_own', 'paperwork.view_own', 'documents.view_own', 'jobs.view_own', 'invoices.submit', 'vendor_docs.manage_own', 'invoices.view_own'];
 const TABS = [
   { id: 'home',      label: 'Welcome',    show: u => !WITH_CONTENT.some(p => u.permissions.includes(p)), render: renderHome },
   { id: 'stubs',     label: 'Pay stubs',  perm: 'paystubs.view_own',  render: renderStubs },
@@ -243,6 +243,7 @@ const TABS = [
   { id: 'jobs',      label: 'Jobs',       perm: 'jobs.view_own',      render: renderJobs },
   { id: 'invoices',  label: 'Invoices',   perm: 'invoices.submit',    render: renderInvoices },
   { id: 'vdocs',     label: 'W-9 & insurance', perm: 'vendor_docs.manage_own', render: renderVendorDocs },
+  { id: 'billing',   label: 'Quotes & invoices', perm: 'invoices.view_own', render: renderBilling },
   { id: 'details',   label: 'My details', perm: 'profile.edit_own',   render: renderDetails },
   { id: 'password',  label: 'Password',   render: renderPassword },
 ];
@@ -372,6 +373,14 @@ function renderPassword(view) {
       $('pw-form').reset();
     } catch (err) { msg.className = 'error'; msg.textContent = err.message; }
   });
+}
+
+// ── Clients: quotes and invoices live in the billing portal ──────────────────
+function renderBilling(view) {
+  view.innerHTML = `<div class="panel"><h2>Your quotes and invoices</h2>
+    <p class="muted" style="margin-top:6px">Your quotes and invoices from Missouri Construction Service are in our billing portal. There you can look at them, download copies, sign a quote and pay online.</p>
+    <p style="margin-top:16px"><a class="btn small" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="${esc(user.clientPortalUrl || '')}">Open my quotes and invoices</a></p>
+    <p class="note" style="text-align:left;margin-top:16px">The billing portal has its own sign-in. If you haven’t chosen a password there yet, use the private link the office sent you, or ask the office for a new one.</p></div>`;
 }
 
 // ── Vendors: jobs, invoices, W-9 and insurance ───────────────────────────────
