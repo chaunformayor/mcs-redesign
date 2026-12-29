@@ -1,5 +1,6 @@
-// Portal test for the STAGING site only: about 70 checks of sign-in, roles, permissions, "employees see
-// only their own records", lock-out, the attempt limit, and turning people off.
+// Portal test for the STAGING site only: about 130 checks of sign-in, roles, permissions, "employees see
+// only their own records", lock-out, the attempt limit, turning people off, and the vendor side
+// (jobs, invoices, W-9 and insurance uploads).
 //
 // It creates its own made-up people ("Portal Test ..."), pay records and documents, and removes exactly
 // those again, even if a check throws. It never touches other records. It refuses to run anywhere but staging.
@@ -19,7 +20,8 @@ const { encryptText } = await import('/app/lib/pii.js')
 // run, so the sign-in attempt limit (10 per 15 minutes per visitor) never leaks between groups or runs.
 const RUN = 100 + Math.floor(Math.random() * 150)
 const ip = (group, n) => `10.${RUN}.${group}.${n}`
-const TEST_EMAILS = ['worker.test@example.com', 'admin.test@example.com']
+const TEST_EMAILS = ['worker.test@example.com', 'admin.test@example.com', 'vendor.a.test@example.com', 'vendor.b.test@example.com']
+const VENDOR_PERMISSIONS = ['jobs.view_own', 'invoices.submit', 'vendor_docs.manage_own']
 
 let failed = 0, n = 0
 const check = (label, ok, extra = '') => { n++; console.log(ok ? 'ok  ' : 'FAIL', label, ok ? '' : `<- ${extra}`); if (!ok) failed++ }
@@ -38,18 +40,29 @@ const jar = cookies => cookies.filter(c => !/=$/.test(c)).join('; ')
 
 const made = { employeeIds: [], eventFloor: 0 }
 
+// The vendor tables may not exist yet when this runs before seed-vendor-tables.sql; that is not an error here.
+const quiet = promise => promise.catch(err => { if (err.code !== 'P2021') throw err })
+
 async function cleanUp() {
   const users = await prisma.portalUser.findMany({ where: { email: { in: TEST_EMAILS } }, select: { id: true } })
+  const vendorIds = users.map(u => u.id)
+  // Vendor records first: invoices and files keep their vendor in place until they are gone.
+  await quiet(prisma.vendorInvoice.deleteMany({ where: { vendorId: { in: vendorIds } } }))
+  await quiet(prisma.vendorFile.deleteMany({ where: { vendorId: { in: vendorIds } } }))
+  await quiet(prisma.vendorJob.deleteMany({ where: { OR: [{ vendorId: { in: vendorIds } }, { title: { startsWith: 'Portal Test ' } }] } }))
   await prisma.portalUser.deleteMany({ where: { email: { in: TEST_EMAILS } } })
   // Deleting a test employee also removes their pay records, documents, files and tax forms.
   await prisma.employee.deleteMany({ where: { OR: [{ id: { in: made.employeeIds } }, { firstName: 'Portal', lastName: { startsWith: 'Test ' } }] } })
   await prisma.portalEvent.deleteMany({
     where: {
       id: { gt: made.eventFloor },
-      OR: [{ userId: { in: users.map(u => u.id) } }, { actor: { in: TEST_EMAILS } }, { actor: { startsWith: 'nobody' } }, { event: { in: ['permission_changed', 'user_deleted'] } }],
+      OR: [{ userId: { in: users.map(u => u.id) } }, { actor: { in: TEST_EMAILS } }, { actor: { startsWith: 'nobody' } }, { event: { in: ['permission_changed', 'user_deleted', 'job_created', 'job_updated', 'job_deleted', 'invoice_approved', 'invoice_rejected', 'invoice_paid', 'invoice_reopened', 'invoice_deleted', 'vendor_doc_deleted'] } }],
     },
   })
-  await prisma.rolePermission.upsert({ where: { role_permission: { role: 'employee', permission: 'paystubs.view_own' } }, update: {}, create: { role: 'employee', permission: 'paystubs.view_own' } })
+  const defaults = [['employee', 'paystubs.view_own'], ...VENDOR_PERMISSIONS.map(permission => ['vendor', permission])]
+  for (const [role, permission] of defaults) {
+    await prisma.rolePermission.upsert({ where: { role_permission: { role, permission } }, update: {}, create: { role, permission } })
+  }
 }
 
 try {
@@ -226,13 +239,164 @@ try {
   // Activity log
   const events = (await adminApi('GET', '/api/admin/portal?section=events')).data.events.map(e => e.event)
   check('the activity log recorded invites, sign-ins, failures, locks and changes', ['invited', 'invite_accepted', 'login', 'login_failed', 'locked', 'password_changed', 'user_updated', 'permission_changed'].every(e => events.includes(e)), events.join())
+
+  // ── Vendors: documents, jobs, invoices ───────────────────────────────────────
+  const pdf = label => Buffer.from(`%PDF-1.4\n% ${label}\n1 0 obj\n<<>>\nendobj\n%%EOF\n`)
+  const makeVendor = async (label, group) => {
+    const email = `vendor.${label}.test@example.com`
+    const created = (await invite({ name: `Portal Test Vendor ${label.toUpperCase()}`, email, role: 'vendor' })).data
+    const set = await call('POST', '/api/portal?action=set-password', { body: { token: created.token, password: `vendor-${label}-test-password` }, from: ip(group, 1) })
+    return { id: created.user.id, cookie: jar(set.cookies), ip: ip(group, 2) }
+  }
+  const vA = await makeVendor('a', 70)
+  const vB = await makeVendor('b', 71)
+  const as = (who, method, path, body) => call(method, path, { cookie: who.cookie, body, from: who.ip })
+  const upload = async (who, kind, content, { name = 'file.pdf', extra = {} } = {}) => {
+    const form = new FormData()
+    form.set('kind', kind)
+    for (const [key, value] of Object.entries(extra)) form.set(key, value)
+    form.set('file', new Blob([content], { type: 'application/pdf' }), name)
+    const res = await fetch(base + '/api/portal-upload', { method: 'POST', headers: { ...(who.cookie ? { cookie: who.cookie } : {}), 'x-forwarded-for': who.ip }, body: form })
+    return { status: res.status, data: await res.json().catch(() => ({})) }
+  }
+  const noOne = { cookie: '', ip: ip(72, 1) }
+  const employee = { cookie: worker2, ip: ip(72, 2) }
+
+  const vendorMe = (await as(vA, 'GET', '/api/portal?action=me')).data.user
+  check('a new vendor starts with jobs, invoices, documents and details', vendorMe?.role === 'vendor' && vendorMe.permissions.length === 4 && [...VENDOR_PERMISSIONS, 'profile.edit_own'].every(k => vendorMe.permissions.includes(k)), JSON.stringify(vendorMe?.permissions))
+  check('a vendor can’t see employee pages', (await as(vA, 'GET', '/api/portal?action=paystubs')).status === 403 && (await as(vA, 'GET', '/api/admin/employees')).status === 401)
+  check('employees and signed-out visitors can’t open vendor screens',
+    (await Promise.all(['jobs', 'invoices', 'vendor-docs'].map(a => call('GET', `/api/portal?action=${a}`, { cookie: worker2, from: ip(72, 3) })))).every(r => r.status === 403) &&
+    (await Promise.all(['jobs', 'invoices', 'vendor-docs'].map(a => call('GET', `/api/portal?action=${a}`, { from: ip(72, 4) })))).every(r => r.status === 401))
+
+  // Jobs the office assigns
+  const addJob = body => adminApi('POST', '/api/admin/vendors?section=jobs', body)
+  check('a job needs a title', (await addJob({ title: ' ', vendor_id: vA.id })).status === 400)
+  check('a job can’t be given to an employee login', (await addJob({ title: 'Portal Test Wrong person', vendor_id: user.id })).status === 400)
+  const job1 = (await addJob({ title: 'Portal Test Roof', vendor_id: vA.id, po_number: 'PT-1001', amount: 2500, address: '1 Test Way', start_date: '2026-12-30', due_date: '2027-01-15', description: 'Replace shingles' })).data.job
+  const job2 = (await addJob({ title: 'Portal Test Plumbing', vendor_id: vB.id, po_number: 'PT-1002' })).data.job
+  const job3 = (await addJob({ title: 'Portal Test Unassigned' })).data.job
+  check('three jobs created', Boolean(job1?.id && job2?.id && job3?.id))
+  check('the same PO number twice is refused', (await addJob({ title: 'Portal Test Duplicate', po_number: 'PT-1001' })).status === 409)
+  check('a vendor can’t add jobs', (await as(vA, 'POST', '/api/admin/vendors?section=jobs', { title: 'Portal Test Hack' })).status === 401)
+  const jobsA = (await as(vA, 'GET', '/api/portal?action=jobs')).data.jobs
+  const jobsB = (await as(vB, 'GET', '/api/portal?action=jobs')).data.jobs
+  check('a vendor sees only their own jobs', jobsA.length === 1 && jobsA[0].title === 'Portal Test Roof' && jobsA[0].poNumber === 'PT-1001' && jobsA[0].amount === 2500 && jobsB.length === 1 && jobsB[0].title === 'Portal Test Plumbing', JSON.stringify([jobsA, jobsB]).slice(0, 300))
+
+  // W-9 and insurance
+  const w9 = await upload(vA, 'w9', pdf('A W-9'), { name: 'w9.pdf' })
+  check('a W-9 uploads', w9.status === 201 && w9.data.file.kind === 'w9' && w9.data.file.name === 'w9.pdf', JSON.stringify(w9.data))
+  check('a web page renamed to .pdf is refused', (await upload(vA, 'w9', Buffer.from('<html><script>alert(1)</script></html> padding padding'), { name: 'w9.pdf' })).status === 400)
+  check('a file over 10 MB is refused', (await upload(vA, 'other', Buffer.concat([pdf('big'), Buffer.alloc(10 * 1024 * 1024 + 10)]))).status === 400)
+  check('an unknown kind of document is refused', (await upload(vA, 'passport', pdf('x'))).status === 400)
+  check('insurance needs the date it runs out', (await upload(vA, 'insurance', pdf('no date'))).status === 400)
+  check('insurance that already ran out is refused', (await upload(vA, 'insurance', pdf('old'), { extra: { expires_on: '2020-01-01' } })).status === 400)
+  check('an absurd expiry date is refused', (await upload(vA, 'insurance', pdf('far'), { extra: { expires_on: '2099-01-01' } })).status === 400)
+  const inDays = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+  const ins1 = await upload(vA, 'insurance', pdf('ins soon'), { name: 'coi.pdf', extra: { expires_on: inDays(20) } })
+  check('insurance uploads with its expiry date', ins1.status === 201 && ins1.data.file.expiresOn?.slice(0, 10) === inDays(20), JSON.stringify(ins1.data))
+  const docs1 = (await as(vA, 'GET', '/api/portal?action=vendor-docs')).data
+  check('a certificate with 20 days left shows as expiring', docs1.compliance.insurance.state === 'expiring' && [19, 20].includes(docs1.compliance.insurance.days) && docs1.compliance.w9.state === 'on_file', JSON.stringify(docs1.compliance))
+  const ins2 = await upload(vA, 'insurance', pdf('ins later'), { name: 'coi-renewed.pdf', extra: { expires_on: inDays(200) } })
+  check('a renewed certificate makes the status valid', ins2.status === 201 && (await as(vA, 'GET', '/api/portal?action=vendor-docs')).data.compliance.insurance.state === 'valid')
+  const docsB = (await as(vB, 'GET', '/api/portal?action=vendor-docs')).data
+  check('the other vendor sees none of it', docsB.files.length === 0 && docsB.compliance.w9.state === 'missing' && docsB.compliance.insurance.state === 'missing')
+  check('signed-out and employee uploads are refused', (await upload(noOne, 'w9', pdf('x'))).status === 401 && (await upload(employee, 'w9', pdf('x'))).status === 403)
+
+  // Opening files
+  const own = await call('GET', `/api/portal?action=vendor-file&id=${w9.data.file.id}`, { cookie: vA.cookie, from: vA.ip, raw: true })
+  check('a vendor can open their own file, byte for byte', own.status === 200 && own.data.equals(pdf('A W-9')) && own.headers.get('content-type') === 'application/pdf' && own.headers.get('x-content-type-options') === 'nosniff')
+  check('another vendor can’t open it', (await as(vB, 'GET', `/api/portal?action=vendor-file&id=${w9.data.file.id}`)).status === 404)
+  check('an employee can’t open it', (await as(employee, 'GET', `/api/portal?action=vendor-file&id=${w9.data.file.id}`)).status === 403)
+  const adminOpen = await call('GET', `/api/admin/vendors?section=file&id=${w9.data.file.id}`, { cookie: owner, from: ip(99, 9), raw: true })
+  check('the office can open it', adminOpen.status === 200 && adminOpen.data.equals(pdf('A W-9')))
+  check('a vendor can’t use the office’s file link', (await as(vA, 'GET', `/api/admin/vendors?section=file&id=${w9.data.file.id}`)).status === 401)
+
+  // Sending an invoice
+  const today = new Date().toISOString().slice(0, 10)
+  const file1 = await upload(vA, 'invoice', pdf('A invoice 1'), { name: 'invoice-1.pdf' })
+  const sendInvoice = (who, body) => as(who, 'POST', '/api/portal?action=invoice-create', body)
+  const draft = { jobId: job1.id, invoiceNumber: 'A-001', invoiceDate: today, amount: '1,250.50', description: 'Shingles and labor', fileId: file1.data.file.id }
+  check('an invoice with no amount is refused', (await sendInvoice(vA, { ...draft, amount: '0' })).status === 400)
+  check('an invoice for someone else’s job is refused', (await sendInvoice(vA, { ...draft, jobId: job2.id })).status === 400)
+  check('an invoice for an unassigned job is refused', (await sendInvoice(vA, { ...draft, jobId: job3.id })).status === 400)
+  check('an invoice can’t use another vendor’s file', (await sendInvoice(vB, { ...draft, jobId: job2.id })).status === 400)
+  const inv1 = await sendInvoice(vA, draft)
+  check('a good invoice is accepted', inv1.status === 201 && Boolean(inv1.data.invoice?.id), JSON.stringify(inv1.data))
+  check('the same attachment can’t be used twice', (await sendInvoice(vA, { ...draft, invoiceNumber: 'A-002' })).status === 400)
+  const listA = (await as(vA, 'GET', '/api/portal?action=invoices')).data
+  check('the vendor sees it waiting for review', listA.invoices.length === 1 && listA.invoices[0].status === 'submitted' && listA.invoices[0].amount === 1250.5 && listA.invoices[0].jobTitle === 'Portal Test Roof' && listA.jobs.length === 1, JSON.stringify(listA).slice(0, 300))
+  check('the other vendor sees nothing of it', (await as(vB, 'GET', '/api/portal?action=invoices')).data.invoices.length === 0)
+  check('the job shows what has been invoiced', (await as(vA, 'GET', '/api/portal?action=jobs')).data.jobs[0].invoiced === 1250.5)
+  check('another vendor can’t withdraw it', (await as(vB, 'POST', `/api/portal?action=invoice-withdraw&id=${inv1.data.invoice.id}`)).status === 404)
+  const withdrawn = await as(vA, 'POST', `/api/portal?action=invoice-withdraw&id=${inv1.data.invoice.id}`)
+  check('a vendor can withdraw an invoice nobody has looked at, and its file goes with it', withdrawn.status === 200 && (await as(vA, 'GET', '/api/portal?action=invoices')).data.invoices.length === 0 && (await as(vA, 'GET', `/api/portal?action=vendor-file&id=${file1.data.file.id}`)).status === 404)
+
+  // The office reviews an invoice
+  const file2 = await upload(vA, 'invoice', pdf('A invoice 2'), { name: 'invoice-2.pdf' })
+  const inv2 = (await sendInvoice(vA, { ...draft, invoiceNumber: 'A-002', fileId: file2.data.file.id })).data.invoice
+  const queue = (await adminApi('GET', '/api/admin/vendors?section=invoices&status=review')).data.invoices
+  check('the office sees it in the review queue', queue.some(i => i.id === inv2.id && i.vendorName === 'Portal Test Vendor A' && i.amount === 1250.5 && i.fileName === 'invoice-2.pdf'))
+  check('the sidebar count includes it', (await adminApi('GET', '/api/admin/vendors?section=summary')).data.toReview >= 1)
+  const decide = (action, extra = {}) => adminApi('PUT', `/api/admin/vendors?section=invoices&id=${inv2.id}`, { action, ...extra })
+  const seen = async () => (await as(vA, 'GET', '/api/portal?action=invoices')).data.invoices.find(i => i.id === inv2.id)
+  check('an unknown action is refused', (await decide('explode')).status === 400)
+  check('turning an invoice down needs a reason', (await decide('reject')).status === 400)
+  check('a vendor can’t review invoices', (await as(vA, 'PUT', `/api/admin/vendors?section=invoices&id=${inv2.id}`, { action: 'approve' })).status === 401)
+  check('turning it down shows the vendor the reason', (await decide('reject', { note: 'Please add the PO number' })).status === 200 && (await seen()).status === 'rejected' && (await seen()).adminNote === 'Please add the PO number')
+  check('a decided invoice can’t be withdrawn', (await as(vA, 'POST', `/api/portal?action=invoice-withdraw&id=${inv2.id}`)).status === 400)
+  check('a turned-down invoice can’t be marked paid', (await decide('paid', { paid_on: today })).status === 400)
+  check('approving it clears the old note', (await decide('approve')).status === 200 && (await seen()).status === 'approved' && (await seen()).adminNote === null)
+  check('paid needs a real date', (await decide('paid', { paid_on: 'soon' })).status === 400)
+  check('paid needs a known way of paying', (await decide('paid', { paid_on: today, paid_method: 'bitcoin' })).status === 400)
+  check('marking it paid shows the vendor when and how', (await decide('paid', { paid_on: today, paid_method: 'check', paid_reference: '4821' })).status === 200 && (await seen()).status === 'paid' && (await seen()).paidReference === '4821' && (await seen()).paidMethod === 'check')
+  check('the job shows what was paid', (await as(vA, 'GET', '/api/portal?action=jobs')).data.jobs[0].paid === 1250.5)
+  check('a paid invoice can’t be deleted', (await adminApi('DELETE', `/api/admin/vendors?section=invoices&id=${inv2.id}`)).status === 400)
+  const overview = (await adminApi('GET', '/api/admin/vendors?section=vendors')).data.vendors
+  const ovA = overview.find(v => v.id === vA.id), ovB = overview.find(v => v.id === vB.id)
+  check('the office overview adds it all up', ovA?.paidThisYear === 1250.5 && ovA.openJobs === 1 && ovA.compliance.w9.state === 'on_file' && ovA.compliance.insurance.state === 'valid' && ovB?.compliance.w9.state === 'missing' && ovB.compliance.insurance.state === 'missing', JSON.stringify([ovA, ovB]).slice(0, 400))
+  check('sending it back to review clears the payment', (await decide('reopen')).status === 200 && (await seen()).status === 'submitted' && (await seen()).paidOn === null)
+  check('the office can delete an invoice that isn’t paid, with its file', (await adminApi('DELETE', `/api/admin/vendors?section=invoices&id=${inv2.id}`)).status === 200 && (await as(vA, 'GET', `/api/portal?action=vendor-file&id=${file2.data.file.id}`)).status === 404)
+
+  // Permissions switch things off at once
+  check('turning off “send invoices” blocks that screen right away', (await perm('vendor', 'invoices.submit', false)).status === 200 && (await as(vA, 'GET', '/api/portal?action=invoices')).status === 403 && (await sendInvoice(vA, draft)).status === 403)
+  check('…but not their documents', (await as(vA, 'GET', '/api/portal?action=vendor-docs')).status === 200)
+  await perm('vendor', 'invoices.submit', true)
+  check('turning off documents blocks uploads and the list', (await perm('vendor', 'vendor_docs.manage_own', false)).status === 200 && (await upload(vA, 'w9', pdf('late'))).status === 403 && (await as(vA, 'GET', '/api/portal?action=vendor-docs')).status === 403)
+  await perm('vendor', 'vendor_docs.manage_own', true)
+  check('turning off jobs hides them and the job choice on invoices', (await perm('vendor', 'jobs.view_own', false)).status === 200 && (await as(vA, 'GET', '/api/portal?action=jobs')).status === 403 && (await as(vA, 'GET', '/api/portal?action=invoices')).data.jobs.length === 0 && (await sendInvoice(vA, { ...draft, fileId: null })).status === 400)
+  await perm('vendor', 'jobs.view_own', true)
+  check('a vendor’s permissions can’t be given to other roles', (await perm('client', 'jobs.view_own', true)).status === 400 && (await perm('employee', 'invoices.submit', true)).status === 400)
+
+  // Records are kept
+  const inv3 = (await sendInvoice(vA, { ...draft, invoiceNumber: 'A-003', fileId: null })).data.invoice
+  check('a job with invoices on it can’t be deleted', (await adminApi('DELETE', `/api/admin/vendors?section=jobs&id=${job1.id}`)).status === 409)
+  check('a vendor with files or invoices can’t be deleted, only turned off', (await adminApi('DELETE', `/api/admin/portal?section=users&id=${vA.id}`)).status === 409)
+  await adminApi('DELETE', `/api/admin/vendors?section=invoices&id=${inv3.id}`)
+  check('a job with no invoices can be deleted', (await adminApi('DELETE', `/api/admin/vendors?section=jobs&id=${job3.id}`)).status === 200)
+  const edited = await adminApi('PUT', `/api/admin/vendors?section=jobs&id=${job1.id}`, { title: 'Portal Test Roof', vendor_id: vA.id, po_number: 'PT-1001', status: 'completed' })
+  check('the office can mark a job completed, and the vendor sees it', edited.status === 200 && (await as(vA, 'GET', '/api/portal?action=jobs')).data.jobs[0].status === 'completed')
+
+  // The office manages a vendor's files
+  const adminDocs = (await adminApi('GET', `/api/admin/vendors?section=docs&vendor_id=${vA.id}`)).data.files
+  check('the office sees all of a vendor’s files', adminDocs.length === 3 && adminDocs.map(f => f.kind).sort().join() === 'insurance,insurance,w9', JSON.stringify(adminDocs))
+  check('the office can delete a file', (await adminApi('DELETE', `/api/admin/vendors?section=docs&id=${ins1.data.file.id}`)).status === 200 && (await as(vA, 'GET', '/api/portal?action=vendor-docs')).data.files.length === 2)
+
+  // Limits and the log
+  let blocked = 0
+  for (let i = 0; i < 43; i++) if ((await upload({ cookie: '', ip: ip(79, 1) }, 'w9', pdf('x'))).status === 429) blocked++
+  check('one visitor can upload 40 times per 15 minutes', blocked === 3, `${blocked} blocked`)
+  const vendorEvents = (await adminApi('GET', `/api/admin/portal?section=events&user_id=${vA.id}`)).data.events.map(e => e.event)
+  check('the activity log recorded the vendor’s uploads and invoices and the office’s decisions', ['vendor_doc_uploaded', 'invoice_submitted', 'invoice_withdrawn', 'invoice_rejected', 'invoice_approved', 'invoice_paid', 'invoice_reopened', 'invoice_deleted', 'job_created', 'job_updated'].every(e => vendorEvents.includes(e)), vendorEvents.join())
 } catch (err) {
   failed++
   console.log('FAIL the test stopped early:', err.message)
 } finally {
   await cleanUp()
   const remaining = await prisma.employee.count({ where: { firstName: 'Portal', lastName: { startsWith: 'Test ' } } })
-  check('everything the test made was removed', remaining === 0, `${remaining} test employees left`)
+  const people = await prisma.portalUser.count({ where: { email: { in: TEST_EMAILS } } })
+  const jobs = await prisma.vendorJob.count({ where: { title: { startsWith: 'Portal Test ' } } }).catch(() => 0)
+  check('everything the test made was removed', remaining + people + jobs === 0, `${remaining} test employees, ${people} test logins, ${jobs} test jobs left`)
   console.log(`\n${n} checks, ${failed ? failed + ' FAILED' : 'all passed'}`)
   await prisma.$disconnect()
   process.exit(failed ? 1 : 0)

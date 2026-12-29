@@ -26,6 +26,12 @@
     .sb-nav a{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:7px;color:#9ca3af;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s}
     .sb-nav a:hover{background:rgba(255,255,255,.07);color:#fff}
     .sb-nav a.active{background:var(--orange);color:#fff}
+    .nav-badge{margin-left:auto;background:var(--orange);color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:1px 7px}
+    .sb-nav a.active .nav-badge{background:#fff;color:var(--orange)}
+    .kvrow{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--border);font-size:14px}
+    .kvrow>div:first-child{width:130px;flex:none;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--slate);padding-top:3px}
+    .kvrow>div:last-child{flex:1;word-break:break-word}
+    .filter-select{padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;background:#fff}
     .sb-nav svg{width:15px;height:15px;fill:currentColor;flex-shrink:0}
     .sb-footer{margin-top:auto;padding:14px 16px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:8px}
     .sb-footer a{display:flex;align-items:center;gap:8px;color:#9ca3af;font-size:12px;transition:color .15s}
@@ -218,6 +224,7 @@
   <div class="sb-label">Portal</div>
   <ul class="sb-nav">
     <li><a onclick="showView('portal')" id="nav-portal"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>Portal logins</a></li>
+    <li><a onclick="showView('vendors')" id="nav-vendors"><svg viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM10 4h4v2h-4V4zm10 15H4V8h16v11z"/></svg>Vendors<span class="nav-badge" id="nav-vendors-badge" style="display:none"></span></a></li>
   </ul>
   <div class="sb-label">System</div>
   <ul class="sb-nav">
@@ -426,6 +433,41 @@
         <div class="card"><div class="tbl-wrap"><table>
           <thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Details</th></tr></thead>
           <tbody id="activity-tbody"></tbody>
+        </table></div></div>
+      </div>
+    </div>
+
+    <!-- VENDORS -->
+    <div id="view-vendors" class="view">
+      <div class="tab-row">
+        <button class="tab-pill active" onclick="vendorTab('invoices',this)">Invoices</button>
+        <button class="tab-pill" onclick="vendorTab('jobs',this)">Jobs</button>
+        <button class="tab-pill" onclick="vendorTab('compliance',this)">W-9 &amp; insurance</button>
+      </div>
+      <div id="vendor-pane-invoices">
+        <p style="font-size:13px;color:var(--slate);margin-bottom:12px">Invoices your vendors send in from the portal. Review each one, then mark it paid when you pay it.</p>
+        <div style="margin-bottom:12px"><select id="vinv-filter" class="filter-select" onchange="loadVendorInvoices().catch(e => toast(e.message, 'error'))">
+          <option value="review">Waiting for review</option><option value="approved">Approved, not paid yet</option>
+          <option value="paid">Paid</option><option value="rejected">Not approved</option><option value="all">All invoices</option></select></div>
+        <div class="card"><div class="tbl-wrap"><table>
+          <thead><tr><th>Vendor</th><th>Invoice</th><th>Job</th><th>Amount</th><th>Status</th><th>Sent</th><th>Actions</th></tr></thead>
+          <tbody id="vinv-tbody"></tbody>
+        </table></div></div>
+      </div>
+      <div id="vendor-pane-jobs" style="display:none">
+        <p style="font-size:13px;color:var(--slate);margin-bottom:12px">Jobs and purchase orders you give to vendors. Each vendor sees only their own. Click “+ Add job” to create one.</p>
+        <div style="margin-bottom:12px"><select id="vjob-filter" class="filter-select" onchange="loadVendorJobs().catch(e => toast(e.message, 'error'))">
+          <option value="open">Open jobs</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="all">All jobs</option></select></div>
+        <div class="card"><div class="tbl-wrap"><table>
+          <thead><tr><th>Job</th><th>Vendor</th><th>Dates</th><th>Agreed</th><th>Invoiced / paid</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="vjob-tbody"></tbody>
+        </table></div></div>
+      </div>
+      <div id="vendor-pane-compliance" style="display:none">
+        <p style="font-size:13px;color:var(--slate);margin-bottom:12px">Each vendor's W-9 and insurance certificate. Insurance is flagged 30 days before it runs out.</p>
+        <div class="card"><div class="tbl-wrap"><table>
+          <thead><tr><th>Vendor</th><th>W-9</th><th>Insurance</th><th>Open jobs</th><th>Not paid yet</th><th>Paid in <span id="vcomp-year"></span></th><th>Actions</th></tr></thead>
+          <tbody id="vcomp-tbody"></tbody>
         </table></div></div>
       </div>
     </div>
@@ -719,6 +761,83 @@
       <p style="font-size:12px;color:var(--slate);margin-top:12px">Nothing is sent until you press Send in your email. This link is shown only now; you can always make a new one.</p>
     </div>
     <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('portal-link-modal')">Close</button></div>
+  </div>
+</div>
+
+<!-- VENDOR JOB MODAL -->
+<div class="modal-overlay" id="vjob-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="vj-heading">Add a job</h2>
+      <button class="modal-close" onclick="closeModal('vjob-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="vj-id" />
+      <div class="form-row">
+        <div class="form-group"><label>Job title <span class="required">*</span></label><input type="text" id="vj-title" maxlength="120" /></div>
+        <div class="form-group"><label>Vendor</label><select id="vj-vendor"></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>PO number</label><input type="text" id="vj-po" maxlength="40" placeholder="optional" /></div>
+        <div class="form-group"><label>Agreed amount ($)</label><input type="number" id="vj-amount" min="0" step="0.01" placeholder="optional" /></div>
+      </div>
+      <div class="form-group"><label>Address</label><input type="text" id="vj-address" maxlength="200" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Start</label><input type="date" id="vj-start" /></div>
+        <div class="form-group"><label>Due</label><input type="date" id="vj-due" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Status</label>
+          <select id="vj-status"><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div>
+        <div></div>
+      </div>
+      <div class="form-group"><label>What needs doing</label><textarea id="vj-desc" maxlength="2000"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('vjob-modal')">Cancel</button>
+      <button class="btn btn-primary" id="vj-save" onclick="saveVendorJob()">Save job</button>
+    </div>
+  </div>
+</div>
+
+<!-- VENDOR INVOICE MODAL -->
+<div class="modal-overlay" id="vinv-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="vi-heading">Invoice</h2>
+      <button class="modal-close" onclick="closeModal('vinv-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="vi-id" />
+      <div id="vi-details"></div>
+      <div class="form-group" style="margin-top:16px"><label>Note to the vendor <span id="vi-note-hint" style="text-transform:none;font-weight:400;color:var(--slate)"></span></label><textarea id="vi-note" maxlength="1000"></textarea></div>
+      <div id="vi-paid-box">
+        <div class="form-row-3">
+          <div class="form-group"><label>Paid on</label><input type="date" id="vi-paid-on" /></div>
+          <div class="form-group"><label>How</label>
+            <select id="vi-method"><option value="check">Check</option><option value="zelle">Zelle</option><option value="ach">Bank transfer</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
+          <div class="form-group"><label>Check no. or reference</label><input type="text" id="vi-ref" maxlength="60" /></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer" id="vi-footer" style="flex-wrap:wrap"></div>
+  </div>
+</div>
+
+<!-- VENDOR FILES MODAL -->
+<div class="modal-overlay" id="vdocs-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="vd-heading">Files</h2>
+      <button class="modal-close" onclick="closeModal('vdocs-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Type</th><th>File</th><th>Runs out</th><th>Uploaded</th><th>Actions</th></tr></thead>
+        <tbody id="vd-tbody"></tbody>
+      </table></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('vdocs-modal')">Close</button></div>
   </div>
 </div>
 
@@ -1023,9 +1142,9 @@ function updateTime() {
 }
 
 // ─── Navigation ───────────────────────────────────────────────
-const viewTitles = { dashboard:'Dashboard', blog:'Blog Posts', projects:'Projects', testimonials:'Testimonials', inquiries:'Inquiries', quotes:'Quote Requests', applications:'Applications', settings:'Settings', estimator:'Rehab Estimator', hr:'Employees', portal:'Portal logins' };
-const viewLoaders = { dashboard:loadDashboard, blog:loadBlog, projects:loadProjects, testimonials:loadTestimonials, inquiries:loadInquiries, quotes:loadQuotes, applications:loadApplications, settings:loadSettings, hr:loadHR, portal:loadPortal };
-const topbarActions = { blog:['+ New Post', () => openBlogModal()], projects:['+ New Project', () => openProjModal()], testimonials:['+ New Testimonial', () => openTestModal()], hr:['+ Add Employee', () => openEmpModal()], portal:['+ Add person', () => openPortalUser()] };
+const viewTitles = { dashboard:'Dashboard', blog:'Blog Posts', projects:'Projects', testimonials:'Testimonials', inquiries:'Inquiries', quotes:'Quote Requests', applications:'Applications', settings:'Settings', estimator:'Rehab Estimator', hr:'Employees', portal:'Portal logins', vendors:'Vendors' };
+const viewLoaders = { dashboard:loadDashboard, blog:loadBlog, projects:loadProjects, testimonials:loadTestimonials, inquiries:loadInquiries, quotes:loadQuotes, applications:loadApplications, settings:loadSettings, hr:loadHR, portal:loadPortal, vendors:loadVendors };
+const topbarActions = { blog:['+ New Post', () => openBlogModal()], projects:['+ New Project', () => openProjModal()], testimonials:['+ New Testimonial', () => openTestModal()], hr:['+ Add Employee', () => openEmpModal()], portal:['+ Add person', () => openPortalUser()], vendors:['+ Add job', () => openVendorJob()] };
 
 function showView(v) {
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
@@ -1724,13 +1843,16 @@ const portalRoleHelp = {
   admin: 'Admins sign in to this admin area and can do everything.',
   employee: 'Employees see only their own pay stubs, paperwork and documents.',
   client: 'Clients get a simple login for now. More for clients is coming.',
-  vendor: 'Vendors get a simple login for now. More for vendors is coming.',
+  vendor: 'Vendors see the jobs you give them, send invoices and upload their W-9 and insurance.',
 };
 const portalEvents = {
   login:'Signed in', login_failed:'Wrong email or password', locked:'Locked after too many wrong tries',
   invited:'Login created', invite_link_created:'New invite link made', reset_link_created:'Password reset link made',
   invite_accepted:'Chose a password', password_reset:'Reset their password', password_changed:'Changed their password',
   profile_updated:'Updated their details', user_updated:'Login changed', user_deleted:'Login deleted', permission_changed:'Permission changed',
+  vendor_doc_uploaded:'Uploaded a document', vendor_doc_deleted:'Document deleted', invoice_submitted:'Sent an invoice', invoice_withdrawn:'Withdrew an invoice',
+  invoice_approved:'Invoice approved', invoice_rejected:'Invoice not approved', invoice_paid:'Invoice marked paid', invoice_reopened:'Invoice sent back to review',
+  invoice_deleted:'Invoice deleted', job_created:'Job added', job_updated:'Job changed', job_deleted:'Job deleted',
 };
 
 async function loadPortal() {
@@ -2773,6 +2895,227 @@ function deleteDoc(id) {
   });
 }
 
+// ─── Vendors ──────────────────────────────────────────────────
+let vendorPane = 'invoices', vendorList = [], vendorInvoiceList = [], vendorJobList = [];
+const invoiceBadge = { submitted:['badge-new','Waiting for review'], approved:['badge-active','Approved'], rejected:['badge-terminated','Not approved'], paid:['badge-published','Paid'] };
+const jobBadge = { assigned:['badge-new','Assigned'], in_progress:['badge-inactive','In progress'], completed:['badge-draft','Completed'], cancelled:['badge-draft','Cancelled'] };
+const payLabels = { check:'check', zelle:'Zelle', ach:'bank transfer', cash:'cash', other:'other' };
+const pill = (map, key) => { const [cls, label] = map[key] || ['badge-draft', key]; return `<span class="badge ${cls}">${esc(label)}</span>`; };
+const dayInput = d => d ? new Date(d).toISOString().slice(0, 10) : '';
+const kvRow = (label, html) => `<div class="kvrow"><div>${label}</div><div>${html}</div></div>`;
+
+async function loadVendors() {
+  try {
+    await Promise.all([refreshVendorBadge(), vendorPaneLoad()]);
+    updateTime();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function vendorPaneLoad() {
+  if (vendorPane === 'invoices') return loadVendorInvoices();
+  if (vendorPane === 'jobs') return loadVendorJobs();
+  return loadVendorCompliance();
+}
+
+function vendorTab(pane, btn) {
+  vendorPane = pane;
+  document.querySelectorAll('#view-vendors .tab-pill').forEach(b => b.classList.toggle('active', b === btn));
+  for (const name of ['invoices', 'jobs', 'compliance']) $('vendor-pane-' + name).style.display = name === pane ? '' : 'none';
+  vendorPaneLoad().catch(e => toast(e.message, 'error'));
+}
+
+// The number on the sidebar link: invoices waiting for review.
+async function refreshVendorBadge() {
+  try {
+    const d = await api('/api/admin/vendors?section=summary');
+    const badge = $('nav-vendors-badge');
+    badge.textContent = d.toReview;
+    badge.title = d.toReview + (d.toReview === 1 ? ' invoice' : ' invoices') + ' waiting for review';
+    badge.style.display = d.toReview ? '' : 'none';
+  } catch { /* the badge is a nicety (for example, the tables may not exist yet) */ }
+}
+
+// ── Invoices ──
+async function loadVendorInvoices() {
+  const d = await api('/api/admin/vendors?section=invoices&status=' + $('vinv-filter').value);
+  vendorInvoiceList = d.invoices || [];
+  $('vinv-tbody').innerHTML = vendorInvoiceList.length ? vendorInvoiceList.map(i => `<tr>
+    <td class="td-bold">${esc(i.vendorName || '—')}<br><span class="td-muted">${esc(i.vendorEmail || '')}</span></td>
+    <td>${esc(i.invoiceNumber || '—')}<br><span class="td-muted">${fmtDate(i.invoiceDate)}</span></td>
+    <td class="td-muted">${esc(i.jobTitle || '—')}${i.poNumber ? '<br>PO ' + esc(i.poNumber) : ''}</td>
+    <td class="td-bold">${fmt$(i.amount)}</td>
+    <td>${pill(invoiceBadge, i.status)}${i.status === 'paid' ? `<br><span class="td-muted">${fmtDate(i.paidOn)}</span>` : ''}</td>
+    <td class="td-muted">${fmtDate(i.createdAt)}</td>
+    <td class="td-actions">${i.fileId ? `<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="/api/admin/vendors?section=file&id=${i.fileId}" title="${esc(i.fileName)}">📎 File</a>` : ''}
+      <button class="btn ${i.status === 'submitted' ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="openVendorInvoice(${i.id})">${i.status === 'submitted' ? 'Review' : 'Open'}</button></td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty">Nothing here.</td></tr>';
+}
+
+function openVendorInvoice(id) {
+  const i = vendorInvoiceList.find(x => x.id === id);
+  if (!i) return;
+  $('vi-id').value = id;
+  $('vi-heading').textContent = 'Invoice from ' + (i.vendorName || 'a vendor');
+  $('vi-details').innerHTML = [
+    kvRow('Vendor', esc(i.vendorName || '—') + ' <span class="td-muted">' + esc(i.vendorEmail || '') + '</span>'),
+    kvRow('Invoice', esc(i.invoiceNumber || '—') + ' &nbsp;·&nbsp; dated ' + fmtDate(i.invoiceDate)),
+    kvRow('Amount', '<b>' + fmt$(i.amount) + '</b>'),
+    kvRow('Job', esc(i.jobTitle || 'Not for a specific job') + (i.poNumber ? ' &nbsp;·&nbsp; PO ' + esc(i.poNumber) : '')),
+    kvRow('What for', i.description ? '<span style="white-space:pre-wrap">' + esc(i.description) + '</span>' : '—'),
+    kvRow('Their file', i.fileId ? `<a target="_blank" rel="noopener" href="/api/admin/vendors?section=file&id=${i.fileId}">${esc(i.fileName || 'Open file')}</a>` : 'None attached'),
+    kvRow('Sent', fmtDate(i.createdAt)),
+    kvRow('Status', pill(invoiceBadge, i.status) + (i.status === 'paid' ? ` &nbsp;paid ${fmtDate(i.paidOn)}${i.paidMethod ? ' by ' + esc(payLabels[i.paidMethod] || i.paidMethod) : ''}${i.paidReference ? ' (' + esc(i.paidReference) + ')' : ''}` : '')),
+  ].join('');
+  $('vi-note').value = i.adminNote || '';
+  $('vi-note-hint').textContent = i.status === 'rejected' ? '' : '(needed to turn an invoice down; the vendor sees it)';
+  $('vi-paid-on').value = dayInput(i.paidOn) || new Date().toLocaleDateString('en-CA');
+  $('vi-method').value = i.paidMethod || 'check';
+  $('vi-ref').value = i.paidReference || '';
+  $('vi-paid-box').style.display = i.status === 'rejected' ? 'none' : '';
+  const btn = (action, label, cls = 'btn-ghost') => `<button class="btn ${cls}" onclick="decideVendorInvoice('${action}')">${label}</button>`;
+  $('vi-footer').innerHTML =
+    (i.status !== 'paid' ? `<button class="btn btn-ghost" style="margin-right:auto;color:var(--red)" onclick="deleteVendorInvoice()">Delete</button>` : '') +
+    (i.status === 'submitted' ? btn('reject', 'Not approved') + btn('approve', 'Approve') + btn('paid', 'Mark paid', 'btn-primary') : '') +
+    (i.status === 'approved' ? btn('reject', 'Not approved') + btn('reopen', 'Back to review') + btn('paid', 'Mark paid', 'btn-primary') : '') +
+    (i.status === 'rejected' ? btn('reopen', 'Back to review') + btn('approve', 'Approve instead', 'btn-primary') : '') +
+    (i.status === 'paid' ? btn('reopen', 'Back to review') + btn('paid', 'Save paid details', 'btn-primary') : '');
+  openModal('vinv-modal');
+}
+
+async function decideVendorInvoice(action) {
+  const id = $('vi-id').value;
+  const body = { action, note: $('vi-note').value };
+  if (action === 'paid') Object.assign(body, { paid_on: $('vi-paid-on').value, paid_method: $('vi-method').value, paid_reference: $('vi-ref').value });
+  try {
+    await api('/api/admin/vendors?section=invoices&id=' + id, { method:'PUT', body:JSON.stringify(body) });
+    toast({ approve:'Approved.', reject:'Marked not approved. The vendor sees your note.', paid:'Marked paid.', reopen:'Sent back to review.' }[action]);
+    closeModal('vinv-modal');
+    loadVendors();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function deleteVendorInvoice() {
+  const id = $('vi-id').value;
+  confirmDelete('Delete this invoice? The vendor will no longer see it.', async () => {
+    try { await api('/api/admin/vendors?section=invoices&id=' + id, { method:'DELETE' }); toast('Invoice deleted.'); closeModal('vinv-modal'); loadVendors(); }
+    catch(e) { toast(e.message, 'error'); }
+  });
+}
+
+// ── Jobs ──
+async function loadVendorJobs() {
+  const [d, v] = await Promise.all([api('/api/admin/vendors?section=jobs&status=' + $('vjob-filter').value), api('/api/admin/vendors?section=vendors')]);
+  vendorJobList = d.jobs || [];
+  vendorList = v.vendors || [];
+  $('vjob-tbody').innerHTML = vendorJobList.length ? vendorJobList.map(j => `<tr>
+    <td class="td-bold">${esc(j.title)}${j.poNumber ? '<br><span class="td-muted">PO ' + esc(j.poNumber) + '</span>' : ''}${j.address ? '<br><span class="td-muted">' + esc(j.address) + '</span>' : ''}</td>
+    <td>${j.vendorName ? esc(j.vendorName) : '<span class="td-muted">Not assigned</span>'}</td>
+    <td class="td-muted">${j.startDate ? fmtDate(j.startDate) : '—'}<br>to ${j.dueDate ? fmtDate(j.dueDate) : '—'}</td>
+    <td>${j.amount === null ? '—' : fmt$(j.amount)}</td>
+    <td class="td-muted">${fmt$(j.invoiced)}<br>${fmt$(j.paid)} paid</td>
+    <td>${pill(jobBadge, j.status)}</td>
+    <td class="td-actions">
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="openVendorJob(${j.id})" title="Edit">✏️</button>
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteVendorJob(${j.id})" title="Delete">🗑️</button></td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty">No jobs here. Click “+ Add job”.</td></tr>';
+}
+
+async function openVendorJob(id) {
+  try {
+    if (!vendorList.length) vendorList = (await api('/api/admin/vendors?section=vendors')).vendors || [];
+    const j = id ? vendorJobList.find(x => x.id === id) : null;
+    $('vj-id').value = id || '';
+    $('vj-heading').textContent = j ? 'Edit job' : 'Add a job';
+    $('vj-title').value = j?.title || '';
+    $('vj-vendor').innerHTML = '<option value="">Not assigned yet</option>' + vendorList
+      .filter(v => v.status !== 'disabled' || v.id === j?.vendorId)
+      .map(v => `<option value="${v.id}">${esc(v.name)}${v.status === 'invited' ? ' (not signed in yet)' : ''}</option>`).join('');
+    $('vj-vendor').value = j?.vendorId || '';
+    $('vj-po').value = j?.poNumber || '';
+    $('vj-amount').value = j?.amount ?? '';
+    $('vj-address').value = j?.address || '';
+    $('vj-start').value = dayInput(j?.startDate);
+    $('vj-due').value = dayInput(j?.dueDate);
+    $('vj-status').value = j?.status || 'assigned';
+    $('vj-desc').value = j?.description || '';
+    openModal('vjob-modal');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function saveVendorJob() {
+  const id = $('vj-id').value;
+  const body = {
+    title: $('vj-title').value, vendor_id: $('vj-vendor').value || null, po_number: $('vj-po').value, amount: $('vj-amount').value,
+    address: $('vj-address').value, start_date: $('vj-start').value, due_date: $('vj-due').value, status: $('vj-status').value, description: $('vj-desc').value,
+  };
+  const btn = $('vj-save');
+  btn.disabled = true;
+  try {
+    await api('/api/admin/vendors?section=jobs' + (id ? '&id=' + id : ''), { method: id ? 'PUT' : 'POST', body:JSON.stringify(body) });
+    toast('Saved.');
+    closeModal('vjob-modal');
+    loadVendors();
+  } catch(e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; }
+}
+
+function deleteVendorJob(id) {
+  const j = vendorJobList.find(x => x.id === id);
+  confirmDelete(`Delete the job “${j ? j.title : ''}”? A job with invoices on it can't be deleted; mark it cancelled instead.`, async () => {
+    try { await api('/api/admin/vendors?section=jobs&id=' + id, { method:'DELETE' }); toast('Job deleted.'); loadVendors(); }
+    catch(e) { toast(e.message, 'error'); }
+  });
+}
+
+// ── W-9 and insurance ──
+function vendorPapers(c) {
+  const w9 = c.w9.state === 'on_file' ? `<span class="badge badge-active">On file</span><br><span class="td-muted">${fmtDate(c.w9.uploadedAt)}</span>` : '<span class="badge badge-terminated">Missing</span>';
+  const ins = c.insurance;
+  const insurance = ins.state === 'valid' ? `<span class="badge badge-active">Valid</span><br><span class="td-muted">until ${fmtDate(ins.expiresOn)}</span>`
+    : ins.state === 'expiring' ? `<span class="badge badge-inactive">Runs out in ${ins.days} day${ins.days === 1 ? '' : 's'}</span><br><span class="td-muted">${fmtDate(ins.expiresOn)}</span>`
+    : ins.state === 'expired' ? `<span class="badge badge-terminated">Ran out</span><br><span class="td-muted">${fmtDate(ins.expiresOn)}</span>`
+    : '<span class="badge badge-terminated">Missing</span>';
+  return { w9, insurance };
+}
+
+async function loadVendorCompliance() {
+  const d = await api('/api/admin/vendors?section=vendors');
+  vendorList = d.vendors || [];
+  $('vcomp-year').textContent = d.year;
+  $('vcomp-tbody').innerHTML = vendorList.length ? vendorList.map(v => {
+    const papers = vendorPapers(v.compliance);
+    return `<tr>
+      <td class="td-bold">${esc(v.name)}<br><span class="td-muted">${esc(v.email)}</span>${v.status === 'disabled' ? '<br><span class="badge badge-terminated">Turned off</span>' : v.status === 'invited' ? '<br><span class="badge badge-new">Invited</span>' : ''}</td>
+      <td>${papers.w9}</td><td>${papers.insurance}</td>
+      <td>${v.openJobs}</td>
+      <td>${v.unpaidCount ? fmt$(v.unpaidTotal) + `<br><span class="td-muted">${v.unpaidCount} invoice${v.unpaidCount === 1 ? '' : 's'}</span>` : '—'}</td>
+      <td>${fmt$(v.paidThisYear)}</td>
+      <td class="td-actions"><button class="btn btn-ghost btn-sm" onclick="openVendorDocs(${v.id})">Files (${v.fileCount})</button></td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="empty">No vendors yet. Add one under Portal logins with the role “Vendor”.</td></tr>';
+}
+
+async function openVendorDocs(vendorId) {
+  const v = vendorList.find(x => x.id === vendorId);
+  $('vd-heading').textContent = (v ? v.name : 'Vendor') + ' · files';
+  $('vd-tbody').innerHTML = '<tr><td colspan="5" class="empty">Loading…</td></tr>';
+  openModal('vdocs-modal');
+  try {
+    const d = await api('/api/admin/vendors?section=docs&vendor_id=' + vendorId);
+    $('vd-tbody').innerHTML = (d.files || []).length ? d.files.map(f => `<tr>
+      <td>${esc(f.kindLabel)}</td><td class="td-bold">${esc(f.name)}</td><td class="td-muted">${f.expiresOn ? fmtDate(f.expiresOn) : '—'}</td><td class="td-muted">${fmtDate(f.uploadedAt)}</td>
+      <td class="td-actions"><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="/api/admin/vendors?section=file&id=${f.id}">Open</a>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="deleteVendorDoc(${f.id}, ${vendorId})" title="Delete">🗑️</button></td></tr>`).join('')
+      : '<tr><td colspan="5" class="empty">Nothing uploaded yet.</td></tr>';
+  } catch(e) { toast(e.message, 'error'); closeModal('vdocs-modal'); }
+}
+
+function deleteVendorDoc(id, vendorId) {
+  confirmDelete('Delete this file? The vendor will need to upload it again.', async () => {
+    try { await api('/api/admin/vendors?section=docs&id=' + id, { method:'DELETE' }); toast('File deleted.'); await openVendorDocs(vendorId); loadVendors(); }
+    catch(e) { toast(e.message, 'error'); }
+  });
+}
+
 // ─── Auth ─────────────────────────────────────────────────────
 async function signOut(e) {
   e.preventDefault();
@@ -2782,6 +3125,7 @@ async function signOut(e) {
 
 // ─── Init ─────────────────────────────────────────────────────
 loadDashboard();
+refreshVendorBadge();
 setInterval(updateTime, 60000);
 </script>
 </body>

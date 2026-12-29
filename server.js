@@ -45,6 +45,8 @@ app.post('/api/onboard', limit(40, 15, 'Too many attempts. Please try again in 1
 const portalLimit = limit(10, 15, 'Too many attempts. Please try again in 15 minutes.')
 app.post('/api/portal', (req, res, next) =>
   ['login', 'set-password', 'link-info'].includes(req.query.action) ? portalLimit(req, res, next) : next())
+// Vendor file uploads are the heaviest request the portal takes: 40 per 15 minutes per visitor.
+app.post('/api/portal-upload', limit(40, 15, 'Too many uploads. Please try again in 15 minutes.'))
 app.use('/api', limit(300, 15, 'Too many requests. Please try again later.'))
 
 // ── API: api/<path>.js answers /api/<path> ───────────────────────────────────

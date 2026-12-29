@@ -60,7 +60,25 @@
   td{padding:11px 10px;border-bottom:1px solid #f3f4f6;white-space:nowrap}
   td.num,th.num{text-align:right}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-  @media (max-width:560px){.row2{grid-template-columns:1fr}.card{padding:32px 22px}.top .who span{display:none}}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 14px}
+  input[type=number],input[type=date],select,textarea{width:100%;padding:12px 14px;border:1.5px solid #e5e7eb;border-radius:8px;font:inherit;font-size:16px;outline:none;background:#fff}
+  input[type=file]{width:100%;padding:10px;border:1.5px dashed #d1d5db;border-radius:8px;font:inherit;font-size:14px;background:#f9fafb}
+  textarea{min-height:84px;resize:vertical}
+  select:focus,textarea:focus{border-color:#F7901E;box-shadow:0 0 0 3px rgba(247,144,30,.14)}
+  .chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+  .chip.ok{background:#ecfdf5;color:#047857}.chip.warn{background:#fffbeb;color:#b45309}.chip.bad{background:#fef2f2;color:#b91c1c}
+  .chip.info{background:#eff6ff;color:#1d4ed8}.chip.muted{background:#f3f4f6;color:#6b7280}
+  .item{border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;margin-top:12px}
+  .item h3{font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 16px;margin-top:10px;font-size:14px}
+  .kv small{display:block;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  .banner{border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:14px}
+  .banner.warn{background:#fffbeb;border:1px solid #fcd34d;color:#92400e}
+  .banner a{font-weight:700;color:inherit}
+  .cards.two{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .stat .chip{margin-top:6px}
+  td.wrapok{white-space:normal;min-width:160px}
+  @media (max-width:560px){.row2,.row3{grid-template-columns:1fr}.card{padding:32px 22px}.top .who span{display:none}}
 </style>
 </head>
 <body>
@@ -213,20 +231,25 @@ $('signout').addEventListener('click', async () => {
 });
 
 // ── The signed-in screens ────────────────────────────────────────────────────
+const WITH_CONTENT = ['paystubs.view_own', 'paperwork.view_own', 'documents.view_own', 'jobs.view_own', 'invoices.submit', 'vendor_docs.manage_own'];
 const TABS = [
-  { id: 'home',      label: 'Welcome',    show: u => !['paystubs.view_own', 'paperwork.view_own', 'documents.view_own'].some(p => u.permissions.includes(p)), render: renderHome },
+  { id: 'home',      label: 'Welcome',    show: u => !WITH_CONTENT.some(p => u.permissions.includes(p)), render: renderHome },
   { id: 'stubs',     label: 'Pay stubs',  perm: 'paystubs.view_own',  render: renderStubs },
   { id: 'paperwork', label: 'Paperwork',  perm: 'paperwork.view_own', render: renderPaperwork },
   { id: 'docs',      label: 'Documents',  perm: 'documents.view_own', render: renderDocs },
+  { id: 'jobs',      label: 'Jobs',       perm: 'jobs.view_own',      render: renderJobs },
+  { id: 'invoices',  label: 'Invoices',   perm: 'invoices.submit',    render: renderInvoices },
+  { id: 'vdocs',     label: 'W-9 & insurance', perm: 'vendor_docs.manage_own', render: renderVendorDocs },
   { id: 'details',   label: 'My details', perm: 'profile.edit_own',   render: renderDetails },
   { id: 'password',  label: 'Password',   render: renderPassword },
 ];
+let currentTabs = [];
 
 function enter() {
   if (user.role === 'admin') return (location.href = '/admin');
   $('who-name').textContent = user.name;
   $('who-role').textContent = user.roleLabel;
-  const tabs = TABS.filter(t => (t.perm ? user.permissions.includes(t.perm) : t.show ? t.show(user) : true));
+  const tabs = currentTabs = TABS.filter(t => (t.perm ? user.permissions.includes(t.perm) : t.show ? t.show(user) : true));
   $('tabs').innerHTML = tabs.map(t => `<button type="button" data-tab="${t.id}">${esc(t.label)}</button>`).join('');
   for (const button of $('tabs').children) button.addEventListener('click', () => open(tabs.find(t => t.id === button.dataset.tab)));
   show('app');
@@ -345,6 +368,185 @@ function renderPassword(view) {
       msg.className = 'ok'; msg.textContent = 'Your password was changed.';
       $('pw-form').reset();
     } catch (err) { msg.className = 'error'; msg.textContent = err.message; }
+  });
+}
+
+// ── Vendors: jobs, invoices, W-9 and insurance ───────────────────────────────
+const CHIPS = {
+  submitted: ['info', 'Waiting for review'], approved: ['ok', 'Approved'], rejected: ['bad', 'Not approved'], paid: ['ok', 'Paid'],
+  assigned: ['info', 'Assigned'], in_progress: ['warn', 'In progress'], completed: ['muted', 'Completed'], cancelled: ['muted', 'Cancelled'],
+};
+const chip = status => { const [kind, label] = CHIPS[status] || ['muted', status]; return `<span class="chip ${kind}">${esc(label)}</span>`; };
+const PAID_BY = { check: 'check', zelle: 'Zelle', ach: 'bank transfer', cash: 'cash', other: 'other' };
+const size = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
+
+// Sends one file (multipart) to the vendor upload endpoint.
+async function uploadFile(kind, file, extra = {}) {
+  if (file.size > 10 * 1024 * 1024) throw new Error('Files can be up to 10 MB.');
+  const form = new FormData();
+  form.append('kind', kind);
+  for (const [key, value] of Object.entries(extra)) if (value) form.append(key, value);
+  form.append('file', file);
+  const res = await fetch('/api/portal-upload', { method: 'POST', body: form });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(json.error || 'The upload didn’t work. Please try again.'); err.status = res.status; throw err; }
+  return json;
+}
+
+// A reminder above Jobs and Invoices when the W-9 or insurance certificate is missing or running out.
+async function complianceBanner() {
+  if (!user.permissions.includes('vendor_docs.manage_own')) return '';
+  try {
+    const { compliance: c } = await api('vendor-docs');
+    const needs = [];
+    if (c.w9.state === 'missing') needs.push('your W-9');
+    if (c.insurance.state === 'missing') needs.push('your certificate of insurance');
+    if (c.insurance.state === 'expired') needs.push(`a current certificate of insurance (yours ran out ${day(c.insurance.expiresOn)})`);
+    if (c.insurance.state === 'expiring') needs.push(`a renewed certificate of insurance (yours runs out ${day(c.insurance.expiresOn)})`);
+    return needs.length ? `<div class="banner warn">The office still needs ${needs.join(' and ')}. <a href="#" data-go="vdocs">Upload it here</a>.</div>` : '';
+  } catch { return ''; }
+}
+function wireBanner(view) {
+  view.querySelector('[data-go]')?.addEventListener('click', e => { e.preventDefault(); open(currentTabs.find(t => t.id === e.target.dataset.go)); });
+}
+
+async function renderJobs(view) {
+  const [data, banner] = await Promise.all([api('jobs'), complianceBanner()]);
+  view.innerHTML = `${banner}<div class="panel"><h2>Your jobs</h2>
+    <p class="muted">Work the office has given you. If something here looks wrong, call the office.</p>
+    ${data.jobs.map(j => `<div class="item">
+      <h3>${esc(j.title)} ${chip(j.status)} ${j.poNumber ? `<span class="chip muted">PO ${esc(j.poNumber)}</span>` : ''}</h3>
+      ${j.address ? `<div class="muted" style="margin-top:4px">${esc(j.address)}</div>` : ''}
+      <div class="kv">
+        <div><small>Start</small>${day(j.startDate)}</div><div><small>Due</small>${day(j.dueDate)}</div>
+        <div><small>Agreed amount</small>${j.amount === null ? '—' : money(j.amount)}</div>
+        <div><small>Invoiced so far</small>${money(j.invoiced)}</div><div><small>Paid so far</small>${money(j.paid)}</div>
+      </div>
+      ${j.description ? `<p style="margin-top:10px;font-size:14px;white-space:pre-wrap">${esc(j.description)}</p>` : ''}</div>`).join('')
+      || '<p class="muted" style="margin-top:12px">No jobs have been assigned to you yet.</p>'}</div>`;
+  wireBanner(view);
+}
+
+async function renderInvoices(view) {
+  const [data, banner] = await Promise.all([api('invoices'), complianceBanner()]);
+  view.innerHTML = `${banner}
+    <div class="panel"><h2>Send an invoice</h2>
+      <p class="muted">Fill this in and the office is notified to review it. You can attach your own invoice as a PDF or photo.</p>
+      <form id="inv-form">
+        ${data.jobs.length ? `<label for="inv-job">Which job? (optional)</label>
+          <select id="inv-job"><option value="">Not for a specific job</option>${data.jobs.map(j => `<option value="${j.id}">${esc(j.title)}${j.poNumber ? ' (PO ' + esc(j.poNumber) + ')' : ''}</option>`).join('')}</select>` : ''}
+        <div class="row3">
+          <div><label for="inv-number">Your invoice number</label><input type="text" id="inv-number" maxlength="50"></div>
+          <div><label for="inv-date">Invoice date</label><input type="date" id="inv-date" value="${today()}" required></div>
+          <div><label for="inv-amount">Amount ($)</label><input type="number" id="inv-amount" min="0.01" step="0.01" inputmode="decimal" required></div>
+        </div>
+        <label for="inv-desc">What was it for?</label><textarea id="inv-desc" maxlength="2000"></textarea>
+        <label for="inv-file">Attach your invoice (PDF, JPG, PNG, up to 10 MB)</label>
+        <input type="file" id="inv-file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp">
+        <div id="inv-msg" hidden></div>
+        <button class="btn small" type="submit" id="inv-send" style="margin-top:16px">Send invoice</button>
+      </form></div>
+    <div class="panel"><h2>Your invoices</h2>
+      <div class="wrap" style="margin-top:10px"><table>
+        <thead><tr><th>Date</th><th>Invoice #</th><th>Job</th><th class="num">Amount</th><th>Status</th><th>Details</th><th></th></tr></thead>
+        <tbody>${data.invoices.map(i => `<tr>
+          <td>${day(i.invoiceDate)}</td><td>${esc(i.invoiceNumber || '—')}</td><td class="wrapok">${esc(i.jobTitle || '—')}</td>
+          <td class="num"><b>${money(i.amount)}</b></td><td>${chip(i.status)}</td>
+          <td class="wrapok muted">${i.status === 'rejected' ? `The office says: ${esc(i.adminNote || 'please check this invoice')}`
+            : i.status === 'paid' ? `Paid ${day(i.paidOn)}${i.paidMethod ? ' by ' + esc(PAID_BY[i.paidMethod] || i.paidMethod) : ''}${i.paidReference ? ' (' + esc(i.paidReference) + ')' : ''}`
+            : i.status === 'approved' ? 'Approved, payment is on its way' : ''}</td>
+          <td style="white-space:nowrap">${i.fileId ? `<a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=vendor-file&id=${i.fileId}">Open file</a> ` : ''}
+            ${i.status === 'submitted' ? `<button type="button" class="btn small ghost" data-withdraw="${i.id}">Withdraw</button>` : ''}</td></tr>`).join('')
+          || '<tr><td colspan="7" class="muted">You haven’t sent any invoices yet.</td></tr>'}</tbody></table></div></div>`;
+  wireBanner(view);
+
+  view.querySelectorAll('[data-withdraw]').forEach(button => button.addEventListener('click', async () => {
+    if (!confirm('Withdraw this invoice? The office will no longer see it.')) return;
+    try { await api('invoice-withdraw', { method: 'POST', query: '&id=' + button.dataset.withdraw }); open(currentTabs.find(t => t.id === 'invoices')); }
+    catch (err) { alert(err.message); }
+  }));
+
+  $('inv-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('inv-msg'); msg.hidden = true;
+    const send = $('inv-send'); send.disabled = true; send.textContent = 'Sending…';
+    try {
+      const file = $('inv-file').files[0];
+      const fileId = file ? (await uploadFile('invoice', file)).file.id : null;
+      await api('invoice-create', { method: 'POST', body: {
+        jobId: $('inv-job')?.value || null, invoiceNumber: $('inv-number').value, invoiceDate: $('inv-date').value,
+        amount: $('inv-amount').value, description: $('inv-desc').value, fileId,
+      } });
+      await renderInvoices(view);
+      const done = document.createElement('div'); done.className = 'ok'; done.textContent = 'Sent. The office will review it.'; view.prepend(done);
+    } catch (err) {
+      msg.className = 'error'; msg.textContent = err.message; msg.hidden = false;
+      send.disabled = false; send.textContent = 'Send invoice';
+    }
+  });
+}
+
+function insuranceCard(c) {
+  const when = day(c.expiresOn);
+  if (c.state === 'valid') return `<span class="chip ok">Up to date</span><div class="muted" style="margin-top:4px">Runs out ${when}</div>`;
+  if (c.state === 'expiring') return `<span class="chip warn">Runs out in ${c.days} day${c.days === 1 ? '' : 's'}</span><div class="muted" style="margin-top:4px">${when}. Please upload your renewal.</div>`;
+  if (c.state === 'expired') return `<span class="chip bad">Ran out</span><div class="muted" style="margin-top:4px">${when}. Please upload a current one.</div>`;
+  return '<span class="chip bad">Needed</span><div class="muted" style="margin-top:4px">Please upload your certificate of insurance.</div>';
+}
+
+async function renderVendorDocs(view) {
+  const data = await api('vendor-docs');
+  const c = data.compliance;
+  view.innerHTML = `
+    <div class="cards two">
+      <div class="stat"><small>W-9</small>${c.w9.state === 'on_file'
+        ? `<span class="chip ok">On file</span><div class="muted" style="margin-top:4px">Uploaded ${day(c.w9.uploadedAt)}</div>`
+        : '<span class="chip bad">Needed</span><div class="muted" style="margin-top:4px">Please upload your signed W-9.</div>'}</div>
+      <div class="stat"><small>Certificate of insurance</small>${insuranceCard(c.insurance)}</div>
+    </div>
+    <div class="panel"><h2>Upload a document</h2>
+      <p class="muted">PDF, JPG, PNG or WebP, up to 10 MB. Only the office can see what you upload.</p>
+      <form id="vd-form">
+        <div class="row2">
+          <div><label for="vd-kind">What is it?</label><select id="vd-kind">${Object.entries(data.kinds).map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('')}</select></div>
+          <div id="vd-exp-box"><label for="vd-exp" id="vd-exp-label">Date it runs out</label><input type="date" id="vd-exp"></div>
+        </div>
+        <label for="vd-file">File</label>
+        <input type="file" id="vd-file" required accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp">
+        <div id="vd-msg" hidden></div>
+        <button class="btn small" type="submit" id="vd-send" style="margin-top:16px">Upload</button>
+      </form></div>
+    <div class="panel"><h2>What you’ve uploaded</h2>
+      <div class="wrap" style="margin-top:10px"><table>
+        <thead><tr><th>Type</th><th>File</th><th>Runs out</th><th>Uploaded</th><th>Size</th><th></th></tr></thead>
+        <tbody>${data.files.map(f => `<tr><td>${esc(f.kindLabel)}</td><td class="wrapok">${esc(f.name)}</td><td>${f.expiresOn ? day(f.expiresOn) : '—'}</td>
+          <td>${day(f.uploadedAt)}</td><td>${size(f.size)}</td>
+          <td><a class="btn small ghost" target="_blank" rel="noopener" href="/api/portal?action=vendor-file&id=${f.id}">Open</a></td></tr>`).join('')
+          || '<tr><td colspan="6" class="muted">Nothing uploaded yet.</td></tr>'}</tbody></table></div></div>`;
+
+  // Insurance needs the date it runs out; a license may have one; a W-9 or other file doesn't.
+  const syncExpiry = () => {
+    const kind = $('vd-kind').value;
+    $('vd-exp-box').hidden = !['insurance', 'license'].includes(kind);
+    $('vd-exp').required = kind === 'insurance';
+    $('vd-exp-label').textContent = kind === 'insurance' ? 'Date it runs out' : 'Date it runs out (if it has one)';
+  };
+  $('vd-kind').addEventListener('change', syncExpiry); syncExpiry();
+
+  $('vd-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('vd-msg'); msg.hidden = true;
+    const send = $('vd-send'); send.disabled = true; send.textContent = 'Uploading…';
+    try {
+      const kind = $('vd-kind').value;
+      await uploadFile(kind, $('vd-file').files[0], { expires_on: ['insurance', 'license'].includes(kind) ? $('vd-exp').value : '' });
+      await renderVendorDocs(view);
+      const done = document.createElement('div'); done.className = 'ok'; done.textContent = 'Uploaded. Thank you.'; view.prepend(done);
+    } catch (err) {
+      msg.className = 'error'; msg.textContent = err.message; msg.hidden = false;
+      send.disabled = false; send.textContent = 'Upload';
+    }
   });
 }
 </script>

@@ -96,6 +96,12 @@ async function users(req, res, { id, me, actor }) {
   }
 
   if (req.method === 'DELETE') {
+    // A vendor's invoices and files are records; turn the login off rather than losing them.
+    if (user.role === 'vendor') {
+      const [invoices, files] = await Promise.all([prisma.vendorInvoice.count({ where: { vendorId: id } }), prisma.vendorFile.count({ where: { vendorId: id } })])
+        .catch(err => (err.code === 'P2021' ? [0, 0] : Promise.reject(err))) // vendor tables not created yet
+      if (invoices || files) return res.status(409).json({ error: 'This vendor has invoices or documents on file, so the login can’t be deleted. Turn it off instead.' })
+    }
     await prisma.portalUser.delete({ where: { id } })
     await logEvent({ actor, event: 'user_deleted', detail: `${user.email} (${user.role})`, ip: req.ip })
     return res.json({ ok: true })

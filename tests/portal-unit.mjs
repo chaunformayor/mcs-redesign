@@ -46,5 +46,64 @@ check('stub has no percentages beside deductions', !/\((6\.2|1\.45|4\.7)%\)/.tes
 const hostile = renderPayStub({ employee: { ...employee, firstName: '<script>alert(1)</script>', address: '"><img src=x onerror=alert(1)>' }, record: { ...record, notes: '<b>x</b>', deductionOtherLabel: '<i>y</i>', deductionOther: '5' }, records: [record] })
 check('stub escapes names, addresses and labels', !hostile.includes('<script>alert') && !hostile.includes('<img src=x') && !hostile.includes('<b>x</b>') && !hostile.includes('<i>y</i>'))
 
+// ── Vendors: uploads, W-9 and insurance status, invoices, jobs ──
+const { sniffMime, safeFileName, parseDay, insuranceStatus, complianceFor, checkInvoice, checkJob } = await import(`${root}/lib/vendors.js`)
+const bytes = (...b) => Buffer.from([...b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+check('PDF recognised', sniffMime(Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj')) === 'application/pdf')
+check('JPEG recognised', sniffMime(bytes(0xff, 0xd8, 0xff, 0xe0)) === 'image/jpeg')
+check('PNG recognised', sniffMime(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) === 'image/png')
+check('WebP recognised', sniffMime(Buffer.concat([Buffer.from('RIFF'), Buffer.from([1, 2, 3, 4]), Buffer.from('WEBP'), Buffer.alloc(8)])) === 'image/webp')
+check('HTML refused', sniffMime(Buffer.from('<html><script>alert(1)</script></html>')) === null)
+check('SVG refused', sniffMime(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>')) === null)
+check('script refused', sniffMime(Buffer.from('#!/bin/sh\necho hello world, padding padding')) === null)
+check('empty and tiny files refused', sniffMime(Buffer.alloc(0)) === null && sniffMime(Buffer.from('%PDF-')) === null)
+check('file name cleaned of slashes, quotes and line breaks', !/[\\/"\r\n]/.test(safeFileName('../../etc/pa"ss\r\nwd.pdf')) && safeFileName('') === 'document')
+
+check('real date parsed as midnight UTC', parseDay('2026-12-29')?.toISOString() === '2026-12-29T00:00:00.000Z')
+check('February 30 refused', parseDay('2026-02-30') === null)
+check('other date formats refused', parseDay('12/29/2026') === null && parseDay('') === null && parseDay(undefined) === null)
+
+const now = new Date('2026-12-29T15:00:00Z')
+const at = n => new Date(Date.UTC(2026, 11, 29 + n))
+check('insurance 31 days out is valid', insuranceStatus(at(31), now).state === 'valid')
+check('insurance 30 days out is expiring', insuranceStatus(at(30), now).state === 'expiring' && insuranceStatus(at(30), now).days === 30)
+check('insurance that runs out today is expiring, not expired', insuranceStatus(at(0), now).state === 'expiring' && insuranceStatus(at(0), now).days === 0)
+check('insurance that ran out yesterday is expired', insuranceStatus(at(-1), now).state === 'expired')
+check('no date means missing', insuranceStatus(null, now).state === 'missing')
+const files = [
+  { kind: 'w9', createdAt: new Date('2026-01-02'), expiresOn: null },
+  { kind: 'insurance', createdAt: new Date('2025-01-01'), expiresOn: at(-10) },
+  { kind: 'insurance', createdAt: new Date('2026-06-01'), expiresOn: at(200) },
+  { kind: 'other', createdAt: new Date('2026-02-02'), expiresOn: null },
+]
+check('the newest insurance counts, not an old expired one', complianceFor(files, now).insurance.state === 'valid' && complianceFor(files, now).w9.state === 'on_file')
+check('nothing uploaded means both missing', complianceFor([], now).w9.state === 'missing' && complianceFor([], now).insurance.state === 'missing')
+check('only an old certificate means expired', complianceFor([files[1]], now).insurance.state === 'expired')
+check('an "other" file is not a W-9', complianceFor([files[3]], now).w9.state === 'missing')
+
+const good = { amount: '$1,250.50', invoiceDate: '2026-12-20', invoiceNumber: ' INV-7 ', description: 'Framing', jobId: '3', fileId: '' }
+const accepted = checkInvoice(good, now).value
+check('invoice accepted and tidied', accepted && accepted.amount === 1250.5 && accepted.invoiceNumber === 'INV-7' && accepted.jobId === 3 && accepted.fileId === null && accepted.invoiceDate.toISOString() === '2026-12-20T00:00:00.000Z')
+check('zero, negative, empty and text amounts refused', [0, -5, '', 'abc', null].every(a => checkInvoice({ ...good, amount: a }, now).error))
+check('an amount over a million refused', Boolean(checkInvoice({ ...good, amount: '1000000.01' }, now).error))
+check('amount rounded to cents', checkInvoice({ ...good, amount: '19.999' }, now).value.amount === 20)
+check('invoice dated a week ahead accepted, a month ahead refused', !checkInvoice({ ...good, invoiceDate: '2027-01-05' }, now).error && Boolean(checkInvoice({ ...good, invoiceDate: '2027-02-01' }, now).error))
+check('invoice dated three years ago refused', Boolean(checkInvoice({ ...good, invoiceDate: '2023-12-01' }, now).error))
+check('invoice with a nonsense date refused', Boolean(checkInvoice({ ...good, invoiceDate: 'tomorrow' }, now).error))
+check('long description trimmed to 2000', checkInvoice({ ...good, description: 'x'.repeat(5000) }, now).value.description.length === 2000)
+check('job and file ids must be positive whole numbers', checkInvoice({ ...good, jobId: '-4', fileId: '1.5' }, now).value.jobId === null && checkInvoice({ ...good, jobId: '-4', fileId: '1.5' }, now).value.fileId === null)
+
+check('a job needs a title', Boolean(checkJob({ title: '   ' }).error))
+const job = checkJob({ title: 'Roof', vendor_id: '4', po_number: ' PO-9 ', amount: '2,500', start_date: '2026-12-30', due_date: '2027-01-05', status: 'in_progress' }).value
+check('job parsed', job.vendorId === 4 && job.poNumber === 'PO-9' && job.amount === 2500 && job.status === 'in_progress' && job.dueDate.toISOString() === '2027-01-05T00:00:00.000Z')
+check('due date before start date refused', Boolean(checkJob({ title: 'x', start_date: '2027-01-05', due_date: '2026-12-30' }).error))
+check('unknown job status refused', Boolean(checkJob({ title: 'x', status: 'done' }).error))
+check('negative job amount refused', Boolean(checkJob({ title: 'x', amount: '-1' }).error))
+check('empty optional job fields become null', (({ vendorId, poNumber, address, description, startDate, dueDate, amount }) => [vendorId, poNumber, address, description, startDate, dueDate, amount].every(v => v === null))(checkJob({ title: 'x' }).value))
+
+const live = ['jobs.view_own', 'invoices.submit', 'vendor_docs.manage_own']
+check('the three vendor permissions are live and vendor-only', live.every(k => { const p = PERMISSIONS.find(x => x.key === k); return p && !p.soon && p.roles.join() === 'vendor' }))
+check('the client permissions are still "soon"', ['projects.view_own', 'invoices.view_own'].every(k => PERMISSIONS.find(p => p.key === k)?.soon))
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed')
 process.exit(failed ? 1 : 0)

@@ -1,10 +1,12 @@
 // The portal's own endpoints: sign in, set a password from an invite link, and each person's
-// own pay stubs, paperwork, documents and details. Every read is limited to the signed-in
-// person's own records (their employee row), whatever ids the browser asks for.
+// own pay stubs, paperwork, documents and details; for vendors, their jobs, invoices and W-9 /
+// insurance files. Every read is limited to the signed-in person's own records (their employee
+// row, or their own vendor records), whatever ids the browser asks for.
 import { prisma } from '../lib/db.js'
 import { decrypt } from '../lib/pii.js'
 import { signAdminToken, adminCookieHeader, clearAdminCookie } from '../lib/auth.js'
 import { renderPayStub } from '../lib/paystub.js'
+import { DOC_KINDS, FILE_KINDS, JOB_LABELS, MAX_OPEN_INVOICES, checkInvoice, complianceFor } from '../lib/vendors.js'
 import {
   SESSION_HOURS, lockSettings, hashToken, hashPassword, checkPassword, passwordProblem,
   getPortalUser, requirePortal, permissionsFor, publicUser, signPortalToken, sessionCookie, clearSessionCookie, logEvent,
@@ -32,6 +34,12 @@ export default async function handler(req, res) {
       case 'paperwork':       return await paperwork(req, res)
       case 'documents':       return await documents(req, res)
       case 'file':            return await file(req, res)
+      case 'jobs':            return await vendorJobs(req, res)
+      case 'invoices':        return await vendorInvoices(req, res)
+      case 'invoice-create':  return await invoiceCreate(req, res)
+      case 'invoice-withdraw': return await invoiceWithdraw(req, res)
+      case 'vendor-docs':     return await vendorDocs(req, res)
+      case 'vendor-file':     return await vendorFile(req, res)
       default:                return res.status(404).json({ error: 'Not found' })
     }
   } catch (err) {
@@ -252,6 +260,137 @@ async function file(req, res) {
   const stored = /section=file&id=(\d+)$/.exec(doc?.fileUrl ?? '')
   const found = stored ? await prisma.employeeFile.findFirst({ where: { id: Number(stored[1]), employeeId: user.employeeId } }) : null
   if (!found) return res.status(404).json({ error: 'That document wasn’t found.' })
+  res.setHeader('Content-Type', found.mimeType)
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(found.fileName)}`)
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Cache-Control', 'private, no-store')
+  return res.end(decrypt(found.content))
+}
+
+// ── Vendors: jobs, invoices, W-9 and insurance ───────────────────────────────
+
+// Admins hold every permission but have no vendor records, so these screens are for vendor logins only.
+async function requireVendor(req, res, permission) {
+  const user = await requirePortal(req, res, permission)
+  if (!user) return null
+  if (user.role !== 'vendor') {
+    res.status(403).json({ error: 'Your account can’t open this.' })
+    return null
+  }
+  return user
+}
+
+async function vendorJobs(req, res) {
+  const user = await requireVendor(req, res, 'jobs.view_own')
+  if (!user) return
+  const jobs = await prisma.vendorJob.findMany({
+    where: { vendorId: user.id },
+    include: { invoices: { select: { amount: true, status: true } } },
+  })
+  const open = j => (['assigned', 'in_progress'].includes(j.status) ? 0 : 1)
+  jobs.sort((a, b) => open(a) - open(b) || (a.dueDate?.getTime() ?? Infinity) - (b.dueDate?.getTime() ?? Infinity) || b.id - a.id)
+  return res.json({
+    jobs: jobs.map(j => ({
+      id: j.id, title: j.title, poNumber: j.poNumber, address: j.address, description: j.description,
+      status: j.status, statusLabel: JOB_LABELS[j.status] ?? j.status,
+      startDate: j.startDate, dueDate: j.dueDate, amount: j.amount === null ? null : num(j.amount),
+      invoiced: j.invoices.filter(i => i.status !== 'rejected').reduce((sum, i) => sum + num(i.amount), 0),
+      paid: j.invoices.filter(i => i.status === 'paid').reduce((sum, i) => sum + num(i.amount), 0),
+    })),
+  })
+}
+
+async function vendorInvoices(req, res) {
+  const user = await requireVendor(req, res, 'invoices.submit')
+  if (!user) return
+  const [invoices, jobs] = await Promise.all([
+    prisma.vendorInvoice.findMany({
+      where: { vendorId: user.id }, orderBy: { id: 'desc' }, take: 200,
+      include: { job: { select: { title: true, poNumber: true } } },
+    }),
+    // Picking a job is only offered to vendors who may see their jobs.
+    user.permissions.has('jobs.view_own')
+      ? prisma.vendorJob.findMany({ where: { vendorId: user.id, status: { not: 'cancelled' } }, orderBy: { id: 'desc' }, select: { id: true, title: true, poNumber: true } })
+      : [],
+  ])
+  return res.json({
+    jobs,
+    invoices: invoices.map(i => ({
+      id: i.id, invoiceNumber: i.invoiceNumber, invoiceDate: i.invoiceDate, amount: num(i.amount), description: i.description,
+      status: i.status, adminNote: i.adminNote, paidOn: i.paidOn, paidMethod: i.paidMethod, paidReference: i.paidReference,
+      createdAt: i.createdAt, jobTitle: i.job?.title ?? null, poNumber: i.job?.poNumber ?? null, fileId: i.fileId,
+    })),
+  })
+}
+
+async function invoiceCreate(req, res) {
+  if (req.method !== 'POST') return wrongMethod(res)
+  const user = await requireVendor(req, res, 'invoices.submit')
+  if (!user) return
+  const checked = checkInvoice(req.body ?? {})
+  if (checked.error) return res.status(400).json({ error: checked.error })
+  const v = checked.value
+
+  if ((await prisma.vendorInvoice.count({ where: { vendorId: user.id, status: 'submitted' } })) >= MAX_OPEN_INVOICES) {
+    return res.status(400).json({ error: `You already have ${MAX_OPEN_INVOICES} invoices waiting for review. Please wait until the office has been through them.` })
+  }
+  if (v.jobId) {
+    const job = user.permissions.has('jobs.view_own')
+      ? await prisma.vendorJob.findFirst({ where: { id: v.jobId, vendorId: user.id, status: { not: 'cancelled' } }, select: { id: true } })
+      : null
+    if (!job) return res.status(400).json({ error: 'Choose one of your jobs, or leave it blank.' })
+  }
+  if (v.fileId) {
+    const attachment = await prisma.vendorFile.findFirst({ where: { id: v.fileId, vendorId: user.id, kind: 'invoice' }, select: { id: true } })
+    if (!attachment || (await prisma.vendorInvoice.count({ where: { fileId: v.fileId } }))) {
+      return res.status(400).json({ error: 'That attachment can’t be used. Please attach the file again.' })
+    }
+  }
+  const invoice = await prisma.vendorInvoice.create({ data: { ...v, vendorId: user.id } })
+  await logEvent({ userId: user.id, actor: user.email, event: 'invoice_submitted', detail: `#${invoice.id}, $${v.amount.toFixed(2)}`, ip: req.ip })
+  return res.status(201).json({ invoice: { id: invoice.id } })
+}
+
+// A vendor can take back an invoice the office hasn't looked at yet.
+async function invoiceWithdraw(req, res) {
+  if (req.method !== 'POST') return wrongMethod(res)
+  const user = await requireVendor(req, res, 'invoices.submit')
+  if (!user) return
+  const id = parseInt(req.query.id)
+  const invoice = id ? await prisma.vendorInvoice.findFirst({ where: { id, vendorId: user.id } }) : null
+  if (!invoice) return res.status(404).json({ error: 'That invoice wasn’t found.' })
+  if (invoice.status !== 'submitted') return res.status(400).json({ error: 'The office has already looked at this invoice, so it can’t be withdrawn. Call them if something is wrong.' })
+  await prisma.$transaction([
+    prisma.vendorInvoice.delete({ where: { id } }),
+    ...(invoice.fileId ? [prisma.vendorFile.deleteMany({ where: { id: invoice.fileId, vendorId: user.id, kind: 'invoice' } })] : []),
+  ])
+  await logEvent({ userId: user.id, actor: user.email, event: 'invoice_withdrawn', detail: `#${id}`, ip: req.ip })
+  return res.json({ ok: true })
+}
+
+async function vendorDocs(req, res) {
+  const user = await requireVendor(req, res, 'vendor_docs.manage_own')
+  if (!user) return
+  const files = await prisma.vendorFile.findMany({
+    where: { vendorId: user.id, kind: { in: DOC_KINDS } },
+    orderBy: { id: 'desc' },
+    select: { id: true, kind: true, fileName: true, sizeBytes: true, expiresOn: true, createdAt: true },
+  })
+  return res.json({
+    compliance: complianceFor(files),
+    kinds: Object.fromEntries(DOC_KINDS.map(k => [k, FILE_KINDS[k]])),
+    files: files.map(f => ({ id: f.id, kind: f.kind, kindLabel: FILE_KINDS[f.kind], name: f.fileName, size: f.sizeBytes, expiresOn: f.expiresOn, uploadedAt: f.createdAt })),
+  })
+}
+
+async function vendorFile(req, res) {
+  const user = await requireVendor(req, res)
+  if (!user) return
+  const id = parseInt(req.query.id)
+  const found = id ? await prisma.vendorFile.findFirst({ where: { id, vendorId: user.id } }) : null
+  // Invoice attachments need the invoice permission, everything else the documents permission.
+  const needed = found?.kind === 'invoice' ? 'invoices.submit' : 'vendor_docs.manage_own'
+  if (!found || !user.permissions.has(needed)) return res.status(404).json({ error: 'That file wasn’t found.' })
   res.setHeader('Content-Type', found.mimeType)
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(found.fileName)}`)
   res.setHeader('X-Content-Type-Options', 'nosniff')

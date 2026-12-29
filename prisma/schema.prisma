@@ -251,6 +251,9 @@ model PortalUser {
   updatedAt    DateTime  @updatedAt @map("updated_at")
   employee     Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
   tokens       PortalToken[]
+  vendorJobs     VendorJob[]
+  vendorInvoices VendorInvoice[]
+  vendorFiles    VendorFile[]
 
   @@index([employeeId])
   @@map("portal_users")
@@ -292,6 +295,74 @@ model PortalEvent {
 
   @@index([userId])
   @@map("portal_events")
+}
+
+// A file a vendor uploaded (W-9, insurance certificate, license, or an invoice attachment), encrypted
+// like employee documents. kind is w9, insurance, license, other or invoice. expiresOn is for insurance and licenses.
+model VendorFile {
+  id        Int       @id @default(autoincrement())
+  vendorId  Int       @map("vendor_id")
+  kind      String
+  fileName  String    @map("file_name")
+  mimeType  String    @map("mime_type")
+  sizeBytes Int       @map("size_bytes")
+  expiresOn DateTime? @map("expires_on") @db.Date
+  content   Bytes
+  createdAt DateTime  @default(now()) @map("created_at")
+  vendor    PortalUser @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  invoices  VendorInvoice[]
+
+  @@index([vendorId])
+  @@map("vendor_files")
+}
+
+// A job or purchase order the office gives a vendor. status: assigned, in_progress, completed or cancelled.
+model VendorJob {
+  id          Int       @id @default(autoincrement())
+  vendorId    Int?      @map("vendor_id")
+  title       String
+  poNumber    String?   @unique @map("po_number")
+  address     String?
+  description String?   @db.Text
+  status      String    @default("assigned")
+  startDate   DateTime? @map("start_date") @db.Date
+  dueDate     DateTime? @map("due_date") @db.Date
+  amount      Decimal?  @db.Decimal(10, 2)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  vendor      PortalUser? @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  invoices    VendorInvoice[]
+
+  @@index([vendorId])
+  @@map("vendor_jobs")
+}
+
+// An invoice a vendor sent in. status: submitted, approved, rejected or paid.
+model VendorInvoice {
+  id            Int       @id @default(autoincrement())
+  vendorId      Int       @map("vendor_id")
+  jobId         Int?      @map("job_id")
+  fileId        Int?      @map("file_id")
+  invoiceNumber String?   @map("invoice_number")
+  invoiceDate   DateTime  @map("invoice_date") @db.Date
+  amount        Decimal   @db.Decimal(10, 2)
+  description   String?   @db.Text
+  status        String    @default("submitted")
+  adminNote     String?   @map("admin_note") @db.Text
+  decidedAt     DateTime? @map("decided_at")
+  paidOn        DateTime? @map("paid_on") @db.Date
+  paidMethod    String?   @map("paid_method")
+  paidReference String?   @map("paid_reference")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  vendor        PortalUser  @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  job           VendorJob?  @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  file          VendorFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([vendorId])
+  @@index([jobId])
+  @@index([status])
+  @@map("vendor_invoices")
 }
 
 model SiteSetting {
