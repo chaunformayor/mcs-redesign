@@ -85,6 +85,8 @@ Seed: `prisma/seed.js` (run once to insert default site settings)
 
 The tables were created by running raw SQL in the Neon SQL Editor (not `prisma db push`).
 
+**Never run `prisma db push`, `prisma migrate dev` or `prisma migrate deploy` against the live database.** Its tables were made with hand-written SQL files, so Prisma sees old differences (timestamp types, index names, foreign-key settings) and its script would, among other things, drop `request_photos` (created by `lib/photos.js`). Change live only with a SQL file through `web/host/mcs-run-sql.sh live <file.sql>`, run before the code that needs it. `prisma migrate diff` against live is fine as a read-only check that the new tables match the schema (on 2026-12-30 none of its lines mentioned them); on staging, which was built with `db push`, the diff is empty.
+
 ## Environment Variables (on the web server: `/opt/web/env/mcs.env`, root-only; never in this repo)
 ```
 DATABASE_URL          Neon pooled connection (server.js turns connection_limit=1 into 5)
@@ -117,10 +119,9 @@ STAGING               Set to 1 only on the staging copy (`/opt/web/env/mcs-stagi
 - **`outputDirectory: "."` in vercel.json** — tells Vercel static files are in the project root
 - **JWT in httpOnly cookies** — stateless auth that works across serverless invocations
 
-## Status and open items (as of 2026-12-29)
-**Live (`main`):** the public site (new logo, emergency page, Brevo request alerts), HR, payroll with pay periods, check numbers and automatic withholding, online new-hire paperwork.
-**On `staging` only, not live:** the staging workflow, badge and Vercel-builds-off change; the estimator page now needs an admin sign-in before it is even sent (another session); and the portal with its vendor side (`seed-portal-tables.sql` and `seed-vendor-tables.sql` have been run on staging only).
-**To put those live, once the owner says so:** fetch; if `main` moved, merge it into `staging` and retest; run `web/host/mcs-run-sql.sh live seed-portal-tables.sql`, then the same for `seed-vendor-tables.sql`; `git push origin staging:refs/heads/main`; check live after about 2 minutes.
+## Status and open items (as of 2026-12-30)
+**Everything is live (`main` = `staging`, release of 2026-12-30, 39be8f7):** the public site, HR, payroll with pay periods, check numbers and automatic withholding, online new-hire paperwork, the emergency page, the estimator sign-in guard, and the portal (employees, vendors, a client link to Odoo's customer portal, `/billing`). Both SQL files (`seed-portal-tables.sql`, `seed-vendor-tables.sql`) have been run on live and on staging. Checked after the release: the pages answer, signed-out visitors get 401 from the portal and admin APIs, `/estimator` sends a signed-out visitor to the sign-in page, and the live logs were clean.
+**The live portal has no logins yet.** The owner adds people under Admin > Portal logins (employees first), then sends each their private link himself.
 
 Open items:
 1. **Clients.** Done through Odoo's customer portal (see Key Decisions) and rehearsed on 2026-12-29 with the "test customer" contact in Odoo (which uses the owner's own Gmail): sign-up page, MCS-branded sign-in, and the link from this portal. **The first real client was given a login on 2026-12-29** (a small, recent account; the owner sends each client their link himself). Still open: the MCS footer in Odoo shows a placeholder street address ("555 Washington Ave"), a client-facing address on `brrrr8academy.com` looks odd for MCS (a `portal.missouriconstructionservice.com` name would need an IONOS record, a proxy host and certificate), and the Odoo proxy containers need hardening plus a `/web/login` check (they returned 502 for 8 days after an Odoo restart; fixed 2026-12-29). Client projects are a later feature.
