@@ -12,6 +12,7 @@ import { existsSync, statSync, readdirSync, readFileSync } from 'node:fs'
 import { join, dirname, extname, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseCookies, verifyAdminToken } from './lib/auth.js'
+import { CLIENT_PORTAL_URL } from './lib/portal.js'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT) || 3000
@@ -95,6 +96,11 @@ const REWRITES = { '/admin': '/admin.html', '/admin-login': '/admin-login.html',
 // page is too late, because the whole file has already been delivered by then. The list names
 // files, not addresses, so every spelling of an address is covered.
 const ADMIN_ONLY = new Set(['estimator.html'])
+
+// A short address clients can remember and that can go on invoices and in emails:
+// missouriconstructionservice.com/billing goes to the billing portal (Odoo's customer portal).
+// A temporary redirect, so the destination can change later without clients' bookmarks breaking.
+app.get('/billing', (req, res) => res.set('Cache-Control', 'no-store').redirect(302, CLIENT_PORTAL_URL))
 
 // The one script the pages share. Other .js files stay private.
 app.get('/site.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(join(ROOT, 'site.js')))

@@ -398,6 +398,8 @@ try {
   check('the client is given the billing portal address, over https', /^https:\/\/.+\/my$/.test(clientMe?.clientPortalUrl ?? ''), String(clientMe?.clientPortalUrl))
   check('a client can’t open employee or vendor screens',
     (await Promise.all(['paystubs', 'jobs', 'invoices', 'vendor-docs'].map(a => as(client, 'GET', `/api/portal?action=${a}`)))).every(r => r.status === 403))
+  const billing = await fetch(base + '/billing', { redirect: 'manual', headers: { 'x-forwarded-for': ip(75, 3) } })
+  check('missouriconstructionservice.com/billing forwards to the billing portal', billing.status === 302 && billing.headers.get('location') === clientMe?.clientPortalUrl, `${billing.status} ${billing.headers.get('location')}`)
   check('turning the billing link off removes the address at once', (await perm('client', 'invoices.view_own', false)).status === 200 && (await as(client, 'GET', '/api/portal?action=me')).data.user.clientPortalUrl === null)
   await perm('client', 'invoices.view_own', true)
   check('the billing link permission is for clients only', (await perm('vendor', 'invoices.view_own', true)).status === 400 && (await perm('employee', 'invoices.view_own', true)).status === 400)
